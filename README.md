@@ -2,6 +2,46 @@
 
 Desktop-app (macOS, Windows, Linux) om snel PHP/tinker-code en scripts uit te voeren op je Laravel-sites, lokaal en via SSH. Met ingebouwde MCP-server, zodat agents (Claude Code, Cursor, …) informatie over je sites kunnen ophalen en, met jouw toestemming, code kunnen uitvoeren.
 
+## Installeren
+
+### macOS (Apple Silicon)
+
+1. Download de nieuwste `Vonk-<versie>-arm64.dmg` via [Releases](https://github.com/getpolder/vonk/releases). De repository is privé, dus je moet ingelogd zijn op GitHub met toegang tot `getpolder/vonk`. Met de GitHub CLI gaat het in één keer:
+
+   ```bash
+   gh release download --repo getpolder/vonk --pattern '*.dmg' --dir ~/Downloads
+   ```
+
+2. Open de `.dmg` en sleep **Vonk** naar **Programma's**.
+3. Open Vonk de eerste keer. De app is ondertekend, maar niet genotariseerd door Apple. Heb je hem via de browser gedownload, dan meldt macOS dat de app "beschadigd is" of "niet kan worden geverifieerd". Haal dan eenmalig de quarantainemarkering weg:
+
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/Vonk.app
+   ```
+
+   Je kunt ook in **Systeeminstellingen → Privacy en beveiliging** op **Toch openen** klikken. Heb je de app met `gh release download` gedownload, dan is deze stap meestal niet nodig.
+
+Vonk werkt nog niet automatisch bij. Voor een nieuwe versie herhaal je de stappen hierboven; je servers, sites en scripts blijven bewaard in `~/Library/Application Support/Vonk`.
+
+**SSH-agent:** Vonk gebruikt dezelfde agent als `ssh`. Een `IdentityAgent` in `~/.ssh/config` (bijvoorbeeld van 1Password) gaat voor `SSH_AUTH_SOCK`.
+
+### Intel-Mac, Windows en Linux
+
+Daarvoor is nog geen kant-en-klare download. Bouw de app zelf (zie [Ontwikkelen](#ontwikkelen)):
+
+```bash
+npm install
+npm run dist       # installer voor je eigen platform in dist/
+```
+
+### Een release maken
+
+```bash
+# versie ophogen in package.json, committen en pushen, daarna:
+npm run dist:mac   # dist/Vonk-<versie>-arm64.dmg en -mac.zip
+gh release create v<versie> dist/Vonk-*-arm64.dmg dist/Vonk-*-arm64-mac.zip --title "Vonk <versie>" --generate-notes
+```
+
 ## Functies
 
 - **Tinker-editor**: Monaco-editor met PHP-highlighting. `Cmd/Ctrl+Enter` voert uit (of alleen de selectie). De laatste expressie wordt teruggegeven, zoals bij tinker. Korte modelnamen (`User::count()`) werken. Elke `dump()` verschijnt als los blok met het regelnummer (klik om naar die regel te gaan), `dd()` stopt netjes, en regels met output krijgen een markering in de editor. Daarnaast JSON, output en uitgevoerde queries; resultaten naast of onder de editor; Laravel- en PHP-versie van de laatste uitvoering in de statusbalk.
@@ -71,6 +111,7 @@ npm run dev        # app starten met hot reload
 npm run typecheck
 npm test           # unit tests; integratietests draaien met de variabelen hieronder
 npm run dist       # installers bouwen in dist/
+npm run dist:mac   # alleen macOS Apple Silicon (dmg + zip)
 ```
 
 Integratietests tegen een echte Laravel-app en SSH-server:
@@ -102,5 +143,5 @@ tests/               vitest (unit + integratie)
 
 - Lokale sites op Windows: tinker werkt, maar `read_log` gebruikt POSIX-tools (`ls`, `tail`).
 - Nog geen lokale terminal (alleen SSH); daarvoor is `node-pty` nodig.
-- Geen code-signing/notarisatie geconfigureerd voor `npm run dist`.
+- De macOS-build is ad-hoc ondertekend maar niet genotariseerd (daarvoor is een Developer ID-certificaat nodig), en er is nog geen automatische update.
 - Ideeën: autocomplete op basis van de modellen van een site, resultaten als tabel, Docker/Sail-sites, geplande scripts, export/import van servers.

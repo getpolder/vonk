@@ -12,6 +12,10 @@ asarUnpack:
 mac:
   category: public.app-category.developer-tools
   target: [dmg, zip]
+  # Ad-hoc ondertekend (geen Developer ID): Apple Silicon start alleen ondertekende code.
+  # Niet genotariseerd, zie README voor de eerste keer openen.
+  identity: '-'
+  notarize: false
 win:
   target: [nsis]
 linux:

@@ -2,7 +2,9 @@ import Editor from '@monaco-editor/react'
 import { Bot, Code2, Copy, FileCode2, Play, Plus, Search, SquareTerminal, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { StateSnapshot } from '@shared/api'
+import { applyParams, parseParams } from '@shared/params'
 import type { ExecResult, RunOutcome, Snippet, Target, TinkerResult } from '@shared/types'
+import { ParamsDialog } from '../components/ParamsDialog'
 import { ExecResultCard, TinkerResultCard } from '../components/Results'
 import { TargetSelect } from '../components/TargetSelect'
 import { EDITOR_OPTIONS } from '../monaco'
@@ -35,6 +37,9 @@ export function ScriptsView({ state, request }: { state: StateSnapshot; request:
   const [running, setRunning] = useState(false)
   const [shellResults, setShellResults] = useState<RunOutcome<ExecResult>[]>([])
   const [tinkerResults, setTinkerResults] = useState<RunOutcome<TinkerResult>[]>([])
+  const [askParams, setAskParams] = useState(false)
+  const params = parseParams(draft.body)
+  const paramsKey = `vonk:params:${draft.id ?? 'nieuw'}`
 
   const saved = snippets.find((s) => s.id === selectedId)
   const dirty = !saved ? !!(draft.name || draft.body) : JSON.stringify(saved) !== JSON.stringify({ ...saved, ...draft })
@@ -86,15 +91,26 @@ export function ScriptsView({ state, request }: { state: StateSnapshot; request:
       : draft.kind === 'shell' && state.data.servers.some((s) => s.id === t.serverId)
   )
 
-  const run = async () => {
+  const run = async (values?: Record<string, string>) => {
     if (!validTargets.length) return feedback.toast('Kies eerst waar het script moet draaien.', 'info')
     if (!draft.body.trim()) return
+    if (params.length && !values) return setAskParams(true)
+    let body = draft.body
+    if (values) {
+      try {
+        body = applyParams(draft.body, draft.kind, values)
+      } catch (e) {
+        return feedback.toast((e as Error).message, 'error')
+      }
+      localStorage.setItem(paramsKey, JSON.stringify(values))
+    }
+    setAskParams(false)
     setRunning(true)
     setShellResults([])
     setTinkerResults([])
     try {
-      if (draft.kind === 'shell') setShellResults(await window.vonk.runShell(validTargets, draft.body))
-      else setTinkerResults(await window.vonk.runTinker(validTargets, draft.body, {}))
+      if (draft.kind === 'shell') setShellResults(await window.vonk.runShell(validTargets, body))
+      else setTinkerResults(await window.vonk.runTinker(validTargets, body, {}))
     } catch (e) {
       feedback.toast((e as Error).message, 'error')
     } finally {
@@ -215,14 +231,21 @@ export function ScriptsView({ state, request }: { state: StateSnapshot; request:
               <div className="toolbar sub">
                 <span className="small muted">Uitvoeren op</span>
                 <TargetSelect state={state} value={validTargets} onChange={setTargets} sitesOnly={draft.kind === 'tinker'} />
-                <button className="btn primary" disabled={running || !draft.body.trim()} onClick={run}>
+                <button className="btn primary" disabled={running || !draft.body.trim()} onClick={() => void run()}>
                   {running ? <span className="spinner" /> : <Play />}
-                  {running ? 'Bezig…' : 'Uitvoeren'}
+                  {running ? 'Bezig…' : params.length ? 'Uitvoeren…' : 'Uitvoeren'}
                 </button>
                 <span className="spacer" />
-                <span className="subtle small">
-                  {draft.kind === 'shell' ? 'Server: home-map · site: projectmap' : 'Draait binnen de Laravel-app'}
-                </span>
+                {params.length > 0 && (
+                  <span className="subtle small" style={{ fontFamily: "var(--mono)" }} title="Parameters worden bij uitvoeren gevraagd">
+                    {params.map((p) => `{{${p.name}}}`).join(' ')}
+                  </span>
+                )}
+                {!params.length && (
+                  <span className="subtle small" title="Gebruik {{naam}}, {{naam:int}} of {{naam=standaard}} voor parameters">
+                    {draft.kind === 'shell' ? 'Server: home-map · site: projectmap' : 'Draait binnen de Laravel-app'}
+                  </span>
+                )}
               </div>
               <div className="results">
                 {!results && !running && (
@@ -241,6 +264,21 @@ export function ScriptsView({ state, request }: { state: StateSnapshot; request:
           }
         />
       </section>
+      {askParams && (
+        <ParamsDialog
+          scriptName={draft.name}
+          params={params}
+          initial={(() => {
+            try {
+              return JSON.parse(localStorage.getItem(paramsKey) ?? '{}')
+            } catch {
+              return {}
+            }
+          })()}
+          onRun={(v) => void run(v)}
+          onClose={() => setAskParams(false)}
+        />
+      )}
     </div>
   )
 }

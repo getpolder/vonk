@@ -5,15 +5,20 @@ Desktop-app (macOS, Windows, Linux) om snel PHP/tinker-code en scripts uit te vo
 ## Functies
 
 - **Tinker-editor**: Monaco-editor met PHP-highlighting. `Cmd/Ctrl+Enter` voert uit (of alleen de selectie). De laatste expressie wordt teruggegeven, zoals bij tinker. Korte modelnamen (`User::count()`) werken. Elke `dump()` verschijnt als los blok met het regelnummer (klik om naar die regel te gaan), `dd()` stopt netjes, en regels met output krijgen een markering in de editor. Daarnaast JSON, output en uitgevoerde queries; resultaten naast of onder de editor; Laravel- en PHP-versie van de laatste uitvoering in de statusbalk.
-  - **Rollback**: draai alles in een databasetransactie die na afloop wordt teruggedraaid.
-  - **Meerdere sites tegelijk**: dezelfde code op bv. alle productiesites.
+  - **Tabbladen**: meerdere kladblokken naast elkaar, elk met eigen code, eigen sites en eigen resultaat (`Cmd/Ctrl+T` voor een nieuw tabblad, dubbelklik om te hernoemen, middelklik om te sluiten). Tabbladen blijven bewaard; "Tinker op site" vanuit Servers of het zoekvenster opent het tabblad van die site of maakt er een.
+  - **Autocomplete voor je project**: Vonk leest de Eloquent-modellen van de site (kolommen, relaties, scopes) en vult ze aan in ketens als `User::where('…`, `$user->posts()->published()->` en `->with('…`. Het schema wordt per site bewaard en dagelijks ververst (of via ⋯ → Autocomplete verversen).
+  - **Tabel**: collecties en arrays van modellen ook als sorteerbare tabel (kopiëren als TSV).
+  - **Rollback**: draai alles in een databasetransactie die na afloop wordt teruggedraaid. Per site instelbaar: *standaard uit*, *standaard aan* (standaard voor productie) of *altijd*; bij *altijd* kan ook een agent het niet uitzetten. Let op: mails, queues, cache en bestanden worden niet teruggedraaid.
+  - **Meerdere sites tegelijk**: dezelfde code op bv. alle productiesites, met **Vergelijken**: de uitkomsten per veld naast elkaar, verschillen gemarkeerd.
 - **Servers & sites**: SSH-verbindingen opslaan (agent, private key of wachtwoord), importeren uit `~/.ssh/config`, jump hosts, en per server meerdere Laravel-projecten.
 - **Snel verbinden**: ingebouwde terminal (xterm.js) per server, of openen in je eigen terminal-app, of het `ssh`-commando kopiëren.
 - **Scripts**: bibliotheek van shell- en tinker-snippets die je op één of meer servers/sites tegelijk uitvoert.
+  - **Parameters**: `{{user_id:int}}`, `{{naam}}` of `{{limit:int=10}}` in een script; bij uitvoeren vraagt Vonk de waarden (de laatst gebruikte worden onthouden). Tekst wordt veilig gequote ingevoegd (shell of PHP), `int` wordt gecontroleerd. Agents geven ze mee als `params` bij `run_snippet`.
+- **Live logs**: volg `storage/logs/*.log` van een site, lokaal of via SSH (alleen de nieuwe bytes worden opgehaald), met filter op niveau, zoeken en uitklapbare stacktraces.
 - **Activiteitenlog**: alles wat jij en agents uitvoeren, met resultaat.
 - **MCP-server** (Streamable HTTP op `127.0.0.1:7811/mcp`) met rechten per server en site.
 - **Licht en donker thema**: volgt standaard het systeem; wisselen via Instellingen of de knop rechtsonder.
-- **Snel navigeren**: `Cmd/Ctrl+K` opent het zoekvenster (verbinden, tinker op een site, scripts, pagina's), `Ctrl+1…7` springt naar een pagina, `Cmd/Ctrl+B` klapt de zijbalk in tot alleen iconen (onthouden tussen sessies), `Cmd/Ctrl+S` slaat een script op.
+- **Snel navigeren**: `Cmd/Ctrl+K` opent het zoekvenster (verbinden, tinker op een site, scripts, pagina's), `Ctrl+1…8` springt naar een pagina, `Cmd/Ctrl+B` klapt de zijbalk in tot alleen iconen (onthouden tussen sessies), `Cmd/Ctrl+S` slaat een script op.
 
 ## MCP
 
@@ -32,9 +37,9 @@ claude mcp add --transport http vonk http://127.0.0.1:7811/mcp --header "Authori
 | `read_log` | read | Laatste regels van het nieuwste log in `storage/logs`, optioneel gefilterd |
 | `db_query` | read | Eén SELECT/SHOW/EXPLAIN/DESCRIBE/WITH in een read-only transactie die wordt teruggedraaid |
 | `artisan` | read / confirm | Read-only commando's (`route:list`, `migrate:status`, `about`, …) met leesrechten, de rest met confirm/full |
-| `run_tinker` | confirm | PHP in de Laravel-app, optioneel met `rollback`, op meerdere sites |
+| `run_tinker` | confirm | PHP in de Laravel-app, optioneel met `rollback` (afgedwongen bij sites met rollback *altijd*), op meerdere sites |
 | `run_command` | confirm | Shell-commando op servers of in projectmappen |
-| `list_snippets` / `run_snippet` | confirm | Scripts die je expliciet voor agents hebt vrijgegeven |
+| `list_snippets` / `run_snippet` | confirm | Scripts die je expliciet voor agents hebt vrijgegeven, met getypeerde `params` |
 
 ### Toegangsniveaus (per server en per site)
 

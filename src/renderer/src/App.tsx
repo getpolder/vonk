@@ -8,6 +8,7 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  ScrollText,
   Search,
   Server as ServerIcon,
   Settings as SettingsIcon,
@@ -17,7 +18,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { StateSnapshot } from '@shared/api'
-import { LOCAL_SERVER_ID, type Target, type ThemePreference } from '@shared/types'
+import { LOCAL_SERVER_ID, type ThemePreference } from '@shared/types'
 import { ApprovalDialog } from './components/ApprovalDialog'
 import { CommandPalette, type Command } from './components/CommandPalette'
 import { usePersistent, useVonkState } from './state'
@@ -25,18 +26,20 @@ import { ThemeProvider, useTheme } from './theme'
 import { FeedbackProvider, Kbd, MOD } from './ui'
 import { ActivityView } from './views/ActivityView'
 import { AgentsView } from './views/AgentsView'
+import { LogsView } from './views/LogsView'
 import { ScriptsView, type ScriptsRequest, type SnippetDraft } from './views/ScriptsView'
 import { ServersView } from './views/ServersView'
 import { SettingsView } from './views/SettingsView'
 import { TerminalView, type TerminalTab } from './views/TerminalView'
 import { TinkerView, type TinkerContext } from './views/TinkerView'
 
-type View = 'tinker' | 'scripts' | 'terminal' | 'servers' | 'agents' | 'activity' | 'settings'
+type View = 'tinker' | 'scripts' | 'terminal' | 'logs' | 'servers' | 'agents' | 'activity' | 'settings'
 
 const NAV: { id: View; label: string; icon: ReactNode; section: 'work' | 'manage' }[] = [
   { id: 'tinker', label: 'Tinker', icon: <Zap />, section: 'work' },
   { id: 'scripts', label: 'Scripts', icon: <FileCode2 />, section: 'work' },
   { id: 'terminal', label: 'Terminal', icon: <SquareTerminal />, section: 'work' },
+  { id: 'logs', label: 'Logs', icon: <ScrollText />, section: 'work' },
   { id: 'servers', label: 'Servers', icon: <ServerIcon />, section: 'manage' },
   { id: 'agents', label: 'Agents', icon: <Bot />, section: 'manage' },
   { id: 'activity', label: 'Activiteit', icon: <History />, section: 'manage' }
@@ -60,7 +63,7 @@ export function App() {
 function Shell({ state }: { state: StateSnapshot }) {
   const { preference, setPreference } = useTheme()
   const [view, setView] = usePersistent<View>('view', 'tinker')
-  const [tinkerTargets, setTinkerTargets] = usePersistent<Target[]>('tinker:targets', [])
+  const [tinkerRequest, setTinkerRequest] = useState<{ siteId: string; nonce: number } | null>(null)
   const [terminals, setTerminals] = useState<TerminalTab[]>([])
   const [activeTerm, setActiveTerm] = useState<string | null>(null)
   const [scriptsRequest, setScriptsRequest] = useState<ScriptsRequest | null>(null)
@@ -88,7 +91,7 @@ function Shell({ state }: { state: StateSnapshot }) {
   const openTinker = (siteId: string) => {
     const site = state.data.sites.find((s) => s.id === siteId)
     if (!site) return
-    setTinkerTargets([{ serverId: site.serverId, siteId }])
+    setTinkerRequest({ siteId, nonce: Date.now() })
     setView('tinker')
   }
 
@@ -107,7 +110,7 @@ function Shell({ state }: { state: StateSnapshot }) {
         e.preventDefault()
         e.stopPropagation() // anders vangt Monaco Ctrl/Cmd+K als akkoord-toets
         setPalette((p) => !p)
-      } else if (mod && /^[1-7]$/.test(e.key)) {
+      } else if (mod && /^[1-8]$/.test(e.key)) {
         e.preventDefault()
         const all: View[] = [...NAV.map((n) => n.id), 'settings']
         setView(all[Number(e.key) - 1])
@@ -245,8 +248,7 @@ function Shell({ state }: { state: StateSnapshot }) {
         {view === 'tinker' && (
           <TinkerView
             state={state}
-            targets={tinkerTargets}
-            onTargets={setTinkerTargets}
+            request={tinkerRequest}
             onSaveSnippet={(body) => openScript({ draft: { name: '', kind: 'tinker', body, description: '', mcpExposed: false } as SnippetDraft })}
             onGoServers={() => setView('servers')}
             onContext={setTinkerCtx}
@@ -256,6 +258,7 @@ function Shell({ state }: { state: StateSnapshot }) {
         {view === 'servers' && (
           <ServersView state={state} focus={serverFocus} onOpenTerminal={openTerminal} onOpenTinker={openTinker} />
         )}
+        {view === 'logs' && <LogsView state={state} />}
         {view === 'agents' && <AgentsView state={state} />}
         {view === 'activity' && <ActivityView />}
         {view === 'settings' && <SettingsView state={state} />}

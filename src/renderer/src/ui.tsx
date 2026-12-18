@@ -36,10 +36,16 @@ export function Switch(props: {
   label?: ReactNode
   title?: string
   tone?: 'warn'
+  disabled?: boolean
 }) {
   return (
-    <label className={`switch ${props.tone ?? ''}`} title={props.title}>
-      <input type="checkbox" checked={props.checked} onChange={(e) => props.onChange(e.target.checked)} />
+    <label className={`switch ${props.tone ?? ''} ${props.disabled ? 'disabled' : ''}`} title={props.title}>
+      <input
+        type="checkbox"
+        checked={props.checked}
+        disabled={props.disabled}
+        onChange={(e) => props.onChange(e.target.checked)}
+      />
       <span className="track" />
       {props.label}
     </label>

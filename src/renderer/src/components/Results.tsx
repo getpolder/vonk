@@ -1,7 +1,9 @@
-import { CheckCircle2, XCircle } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { ArrowDown, ArrowUp, CheckCircle2, XCircle } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
 import type { ExecResult, RunOutcome, TinkerResult } from '@shared/types'
-import { CopyButton } from '../ui'
+import { compare, compareCells, formatCell, toTable, type TableData } from '../data'
+import { usePersistent } from '../state'
+import { CopyButton, Switch } from '../ui'
 
 function ms(v: number): string {
   return v >= 1000 ? `${(v / 1000).toFixed(2)} s` : `${Math.round(v)} ms`
@@ -40,7 +42,7 @@ export function ExecResultCard({ outcome }: { outcome: RunOutcome<ExecResult> })
   )
 }
 
-type Tab = 'dump' | 'json' | 'output' | 'queries'
+type Tab = 'dump' | 'table' | 'json' | 'output' | 'queries'
 
 interface Block {
   line: number | null
@@ -68,13 +70,16 @@ export function TinkerResultCard({
   onLine?: (line: number) => void
 }) {
   const r = outcome.result
-  const [tab, setTab] = useState<Tab>('dump')
+  // Laatst gekozen tab onthouden: wie de tabel prettig vindt, krijgt die de volgende keer weer.
+  const [tab, setTab] = usePersistent<Tab>('result:tab', 'dump')
   const ok = !!(outcome.ok && r?.ok)
   const hasJson = r && r.json !== null && r.json !== undefined && typeof r.json === 'object'
+  const table = useMemo(() => (r && !r.error && hasJson && !r.returnIsDump ? toTable(r.json) : null), [r, hasJson])
 
   const tabs: [Tab, string][] = r
     ? ([
         ['dump', 'Resultaat'],
+        table && ['table', table.shape === 'record' ? 'Velden' : `Tabel (${table.total})`],
         hasJson && ['json', 'JSON'],
         r.output && ['output', 'Output'],
         r.queries.length > 0 && ['queries', `Queries (${r.queries.length})`]
@@ -87,6 +92,7 @@ export function TinkerResultCard({
     !r ? outcome.error ?? ''
     : r.error ? `${r.error.class}: ${r.error.message}`
     : active === 'json' ? JSON.stringify(r.json, null, 2)
+    : active === 'table' && table ? tableToTsv(table)
     : active === 'output' ? r.output
     : active === 'queries' ? r.queries.map((q) => q.sql).join(';\n')
     : blocks.map((b) => b.text).join('\n\n')
@@ -157,6 +163,7 @@ export function TinkerResultCard({
           ))}
         </div>
       )}
+      {r && !r.error && active === 'table' && table && <DataTable table={table} />}
       {r && !r.error && active === 'json' && <pre className="output selectable">{JSON.stringify(r.json, null, 2)}</pre>}
       {r && (active === 'output' || (r.error && r.output)) && <pre className="output selectable">{r.output}</pre>}
       {r && !r.error && active === 'queries' && (
@@ -168,6 +175,116 @@ export function TinkerResultCard({
               {q.bindings.length > 0 && <span className="bindings mono">{JSON.stringify(q.bindings)}</span>}
             </div>
           ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function tableToTsv(t: TableData): string {
+  return [t.columns.join('\t'), ...t.rows.map((row) => row.map((c) => formatCell(c).replace(/[\t\n]/g, ' ')).join('\t'))].join('\n')
+}
+
+export function DataTable({ table }: { table: TableData }) {
+  const [sort, setSort] = useState<{ col: number; dir: 1 | -1 } | null>(null)
+  const rows = useMemo(() => {
+    if (!sort) return table.rows
+    return [...table.rows].sort((a, b) => compareCells(a[sort.col], b[sort.col]) * sort.dir)
+  }, [table, sort])
+  const toggle = (col: number) =>
+    setSort((s) => (s?.col === col ? (s.dir === 1 ? { col, dir: -1 } : null) : { col, dir: 1 }))
+  return (
+    <div className="data-table-wrap">
+      <table className="data-table selectable">
+        <thead>
+          <tr>
+            {table.columns.map((c, i) => (
+              <th key={c} onClick={() => table.shape === 'list' && toggle(i)} className={table.shape === 'list' ? 'sortable' : ''}>
+                {c}
+                {sort?.col === i && (sort.dir === 1 ? <ArrowUp /> : <ArrowDown />)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={i}>
+              {row.map((v, j) => (
+                <td key={j} className={v === null || v === undefined ? 'null' : typeof v === 'number' ? 'num' : ''} title={typeof v === 'object' && v !== null ? JSON.stringify(v, null, 2) : undefined}>
+                  {formatCell(v)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {table.total > table.rows.length && (
+        <div className="subtle small data-table-more">
+          Eerste {table.rows.length} van {table.total} rijen
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Zet de uitkomsten van meerdere sites naast elkaar en markeert verschillen. */
+export function ComparePanel({ outcomes }: { outcomes: RunOutcome<TinkerResult>[] }) {
+  const [onlyDiff, setOnlyDiff] = useState(true)
+  const values = outcomes.map((o) => {
+    const r = o.result
+    if (!o.ok || !r) return { fout: o.error }
+    if (r.error) return { fout: `${r.error.class}: ${r.error.message}` }
+    if (r.json !== null && r.json !== undefined) return r.json
+    return r.dump
+  })
+  const cmp = useMemo(() => compare(values), [outcomes]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Zonder verschillen gewoon alles tonen: dan is er niets om op te filteren.
+  const keys = onlyDiff && cmp.differing.size ? cmp.keys.filter((k) => cmp.differing.has(k)) : cmp.keys
+  const shown = keys.slice(0, 500)
+  return (
+    <div className="compare">
+      <div className="compare-head">
+        {cmp.differing.size === 0 ? (
+          <span>
+            <CheckCircle2 className="icon-12 ok-text" /> Alle {outcomes.length} sites geven hetzelfde resultaat
+          </span>
+        ) : (
+          <span>
+            <strong>{cmp.differing.size}</strong> van {cmp.keys.length} {cmp.keys.length === 1 ? 'waarde verschilt' : 'waarden verschillen'}
+          </span>
+        )}
+        <span className="spacer" />
+        <Switch checked={onlyDiff && cmp.differing.size > 0} onChange={setOnlyDiff} disabled={!cmp.differing.size} label="Alleen verschillen" />
+      </div>
+      {shown.length > 0 && (
+        <div className="data-table-wrap">
+          <table className="data-table compare-table selectable">
+            <thead>
+              <tr>
+                <th>Veld</th>
+                {outcomes.map((o, i) => (
+                  <th key={i}>{o.label}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((k) => {
+                const row = cmp.values.get(k)!
+                const diff = cmp.differing.has(k)
+                return (
+                  <tr key={k} className={diff ? 'diff' : ''}>
+                    <td className="key">{k}</td>
+                    {row.map((v, i) => (
+                      <td key={i} className={v === undefined ? 'null' : diff && v !== row[0] ? 'changed' : ''}>
+                        {v === undefined ? '—' : v.length > 200 ? `${v.slice(0, 197)}…` : v}
+                      </td>
+                    ))}
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+          {keys.length > shown.length && <div className="subtle small data-table-more">Eerste {shown.length} van {keys.length}</div>}
         </div>
       )}
     </div>

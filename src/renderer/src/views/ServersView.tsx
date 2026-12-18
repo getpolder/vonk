@@ -5,6 +5,7 @@ import {
   FileDown,
   Globe,
   KeyRound,
+  Lock,
   Pencil,
   Plus,
   Search,
@@ -18,8 +19,10 @@ import type { StateSnapshot } from '@shared/api'
 import {
   LOCAL_SERVER_ID,
   MCP_ACCESS_LABELS,
+  rollbackPolicy,
   type ExecResult,
   type McpAccess,
+  type RollbackPolicy,
   type Server,
   type Site,
   type SshConfigHost
@@ -36,6 +39,13 @@ import {
 
 type ServerDraft = Omit<Server, 'id'> & { id?: string }
 type SiteDraft = Omit<Site, 'id'> & { id?: string }
+
+const ROLLBACK_HINT: Record<RollbackPolicy, string> = {
+  off: 'Rollback staat uit tenzij je hem aanzet.',
+  default: 'Rollback staat aan; zonder rollback uitvoeren vraagt om bevestiging.',
+  enforce:
+    'Tinker draait altijd met rollback, ook voor agents. Geldt voor de database (standaardverbinding); mails, queues, cache en bestanden worden niet teruggedraaid.'
+}
 
 const ACCESS_SHORT: Record<McpAccess, string> = { off: 'Uit', read: 'Lezen', confirm: 'Bevestigen', full: 'Volledig' }
 
@@ -258,6 +268,21 @@ function SiteForm(props: { state: StateSnapshot; initial: SiteDraft; onClose: ()
               { value: 'staging', label: 'Staging' },
               { value: 'development', label: 'Development' },
               { value: 'local', label: 'Lokaal' }
+            ]}
+          />
+        </Field>
+        <Field
+          label="Rollback bij tinker"
+          className="span-2"
+          hint={ROLLBACK_HINT[rollbackPolicy(d)]}
+        >
+          <Segmented
+            value={rollbackPolicy(d)}
+            onChange={(rollback) => setD({ ...d, rollback })}
+            options={[
+              { value: 'off', label: 'Standaard uit' },
+              { value: 'default', label: 'Standaard aan' },
+              { value: 'enforce', label: 'Altijd' }
             ]}
           />
         </Field>
@@ -648,6 +673,11 @@ export function ServersView(props: {
                           <div className="row">
                             <strong>{site.name}</strong>
                             <EnvBadge env={site.environment} />
+                            {rollbackPolicy(site) === 'enforce' && (
+                              <span className="subtle" title="Tinker draait altijd met rollback">
+                                <Lock className="icon-12" />
+                              </span>
+                            )}
                           </div>
                         </td>
                         <td className="mono subtle small selectable path" title={site.path}>{site.path}</td>

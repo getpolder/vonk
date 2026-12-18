@@ -1,0 +1,171 @@
+/**
+ * Gedeelde types tussen main, preload en renderer.
+ */
+
+/** Hoeveel een MCP-agent mag op een server of site. */
+export type McpAccess = 'off' | 'read' | 'confirm' | 'full'
+
+export const MCP_ACCESS_LABELS: Record<McpAccess, string> = {
+  off: 'Uit — onzichtbaar voor agents',
+  read: 'Alleen lezen — info, logs, SELECT-queries',
+  confirm: 'Bevestigen — uitvoeren na jouw akkoord',
+  full: 'Volledig — uitvoeren zonder te vragen'
+}
+
+export type SshAuth =
+  | { type: 'agent' }
+  | { type: 'key'; keyPath: string }
+  | { type: 'password' }
+
+export interface Server {
+  id: string
+  name: string
+  host: string
+  port: number
+  username: string
+  auth: SshAuth
+  /** Vrije groepsnaam, bv. klant of omgeving. */
+  group?: string
+  /** Optionele jump host (id van een andere server). */
+  jumpServerId?: string
+  mcpAccess: McpAccess
+  /** Opgeslagen host key fingerprint (SHA256, base64) – trust on first use. */
+  hostKeyFingerprint?: string
+  notes?: string
+}
+
+/** Een Laravel-project op een server (of lokaal als serverId === LOCAL_SERVER_ID). */
+export interface Site {
+  id: string
+  serverId: string
+  name: string
+  /** Absoluut pad naar de projectroot (map met artisan). */
+  path: string
+  phpBinary: string
+  environment: 'production' | 'staging' | 'development' | 'local'
+  mcpAccess: McpAccess
+  notes?: string
+}
+
+export const LOCAL_SERVER_ID = 'local'
+
+export type SnippetKind = 'shell' | 'tinker'
+
+export interface Snippet {
+  id: string
+  name: string
+  kind: SnippetKind
+  body: string
+  description?: string
+  /** Mag een agent dit snippet via MCP uitvoeren? */
+  mcpExposed: boolean
+}
+
+export interface Settings {
+  mcp: {
+    enabled: boolean
+    port: number
+    token: string
+  }
+  /** Standaard timeout in seconden voor uitvoeringen. */
+  execTimeoutSec: number
+}
+
+export interface AppData {
+  servers: Server[]
+  sites: Site[]
+  snippets: Snippet[]
+  settings: Settings
+}
+
+/** Doel van een uitvoering: server (shell) of site (shell met cwd, of tinker). */
+export interface Target {
+  serverId: string
+  siteId?: string
+}
+
+export interface ExecResult {
+  stdout: string
+  stderr: string
+  exitCode: number | null
+  durationMs: number
+}
+
+export interface TinkerQuery {
+  sql: string
+  bindings: unknown[]
+  timeMs: number
+  connection: string
+}
+
+export interface TinkerResult {
+  ok: boolean
+  /** Alles wat met echo/print/dump is uitgevoerd. */
+  output: string
+  /** Leesbare dump van de returnwaarde (Symfony VarDumper of var_export). */
+  dump: string | null
+  /** JSON-representatie van de returnwaarde als die te serialiseren is. */
+  json: unknown
+  type: string | null
+  error: { class: string; message: string; file: string; line: number; trace: string } | null
+  queries: TinkerQuery[]
+  durationMs: number
+  memoryPeakMb: number
+  rolledBack: boolean
+  /** Ruwe output wanneer het resultaat niet geparsed kon worden. */
+  raw?: { stdout: string; stderr: string; exitCode: number | null }
+}
+
+export interface TinkerOptions {
+  /** Draai alles in een DB-transactie en rol die terug. */
+  rollback?: boolean
+  /** Log queries die tijdens de uitvoering draaien. */
+  collectQueries?: boolean
+}
+
+export interface RunOutcome<T> {
+  target: Target
+  label: string
+  ok: boolean
+  result?: T
+  error?: string
+}
+
+export type ActivitySource = 'app' | 'mcp'
+
+export interface ActivityEntry {
+  id: string
+  at: string
+  source: ActivitySource
+  /** MCP-client naam indien bekend. */
+  client?: string
+  action: string
+  targetLabel: string
+  detail: string
+  status: 'ok' | 'error' | 'denied'
+  summary?: string
+}
+
+export interface ApprovalRequest {
+  id: string
+  client: string
+  action: string
+  targetLabel: string
+  environment?: string
+  body: string
+  language: 'php' | 'shell' | 'text'
+}
+
+export interface SshConfigHost {
+  alias: string
+  host: string
+  port: number
+  username?: string
+  identityFile?: string
+}
+
+export interface McpStatus {
+  running: boolean
+  url: string | null
+  error: string | null
+}

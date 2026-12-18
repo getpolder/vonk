@@ -1,0 +1,97 @@
+# Vonk ✦
+
+Desktop-app (macOS, Windows, Linux) om snel PHP/tinker-code en scripts uit te voeren op je Laravel-sites, lokaal en via SSH. Met ingebouwde MCP-server, zodat agents (Claude Code, Cursor, …) informatie over je sites kunnen ophalen en, met jouw toestemming, code kunnen uitvoeren.
+
+## Functies
+
+- **Tinker-editor**: Monaco-editor met PHP-highlighting. `Cmd/Ctrl+Enter` voert uit (of alleen de selectie). De laatste expressie wordt teruggegeven, zoals bij tinker. Korte modelnamen (`User::count()`) werken. Resultaat als dump, JSON, output en uitgevoerde queries.
+  - **Rollback**: draai alles in een databasetransactie die na afloop wordt teruggedraaid.
+  - **Meerdere sites tegelijk**: dezelfde code op bv. alle productiesites.
+- **Servers & sites**: SSH-verbindingen opslaan (agent, private key of wachtwoord), importeren uit `~/.ssh/config`, jump hosts, en per server meerdere Laravel-projecten.
+- **Snel verbinden**: ingebouwde terminal (xterm.js) per server, of openen in je eigen terminal-app, of het `ssh`-commando kopiëren.
+- **Scripts**: bibliotheek van shell- en tinker-snippets die je op één of meer servers/sites tegelijk uitvoert.
+- **Activiteitenlog**: alles wat jij en agents uitvoeren, met resultaat.
+- **MCP-server** (Streamable HTTP op `127.0.0.1:7811/mcp`) met rechten per server en site.
+
+## MCP
+
+Koppel een agent via de MCP-pagina in de app; daar staan de kant-en-klare configuraties met je token. Voor Claude Code:
+
+```bash
+claude mcp add --transport http vonk http://127.0.0.1:7811/mcp --header "Authorization: Bearer <token>"
+```
+
+### Tools
+
+| Tool | Minimale toegang | Wat |
+| --- | --- | --- |
+| `list_targets` | read | Servers en sites met hun rechten, omgeving en notities |
+| `laravel_about` | read | `php artisan about --json` |
+| `read_log` | read | Laatste regels van het nieuwste log in `storage/logs`, optioneel gefilterd |
+| `db_query` | read | Eén SELECT/SHOW/EXPLAIN/DESCRIBE/WITH in een read-only transactie die wordt teruggedraaid |
+| `artisan` | read / confirm | Read-only commando's (`route:list`, `migrate:status`, `about`, …) met leesrechten, de rest met confirm/full |
+| `run_tinker` | confirm | PHP in de Laravel-app, optioneel met `rollback`, op meerdere sites |
+| `run_command` | confirm | Shell-commando op servers of in projectmappen |
+| `list_snippets` / `run_snippet` | confirm | Scripts die je expliciet voor agents hebt vrijgegeven |
+
+### Toegangsniveaus (per server en per site)
+
+- **off**: onzichtbaar voor agents.
+- **read**: alleen informatie ophalen; geen code of schrijvende commando's.
+- **confirm**: elke uitvoering verschijnt als dialoog in Vonk (met code, doel en omgeving); jij kiest toestaan of afwijzen. Na 3 minuten zonder antwoord wordt het afgewezen.
+- **full**: uitvoeren zonder te vragen.
+
+Nieuwe servers en sites krijgen standaard `read`. Shell op je eigen computer is nooit beschikbaar via MCP.
+
+## Beveiliging
+
+- MCP luistert alleen op `127.0.0.1`, vereist een bearer token en weigert elk verzoek met een `Origin`-header (blokkeert browsers/DNS-rebinding).
+- Wachtwoorden en passphrases worden versleuteld met de keychain van het OS (Electron `safeStorage`). Is die er niet (sommige Linux-installaties), dan kun je alleen een SSH-agent of key zonder opgeslagen passphrase gebruiken.
+- Host keys worden bij de eerste verbinding onthouden (trust on first use). Verandert de key, dan weigert Vonk de verbinding tot je de nieuwe key expliciet vertrouwt.
+- Gegevens staan in de userData-map van de app (`vonk/data.json`, `secrets.json`, `activity.json`, met bestandsrechten 0600).
+
+## Hoe tinker werkt
+
+Vonk stuurt een klein PHP-script (`src/main/laravel/runner.php`) via stdin naar `php` in de projectmap, lokaal of via SSH. Er hoeft niets op de server geïnstalleerd te worden. Het script boot de app via `vendor/autoload.php` en `bootstrap/app.php`, voert je code uit met `eval`, en stuurt één JSON-resultaat terug tussen markers. Het gebruikt Symfony VarDumper voor de dump als die er is.
+
+## Ontwikkelen
+
+```bash
+npm install
+npm run dev        # app starten met hot reload
+npm run typecheck
+npm test           # unit tests; integratietests draaien met de variabelen hieronder
+npm run dist       # installers bouwen in dist/
+```
+
+Integratietests tegen een echte Laravel-app en SSH-server:
+
+```bash
+VONK_TEST_LARAVEL=/pad/naar/laravel-app \
+VONK_TEST_SSH_PORT=22 VONK_TEST_SSH_KEY=~/.ssh/id_ed25519 VONK_TEST_SSH_USER=$USER \
+npm test
+```
+
+### Structuur
+
+```
+src/main/            Electron main-proces
+  index.ts           venster, IPC, goedkeuringen, terminals
+  store.ts           JSON-opslag + versleutelde secrets + activiteitenlog
+  executor.ts        uitvoeren lokaal/SSH, op meerdere doelen tegelijk
+  ssh/pool.ts        ssh2-verbindingen, host key-check, jump hosts
+  ssh/sshConfig.ts   ~/.ssh/config-import
+  laravel/runner.php het PHP-script dat tinker-code uitvoert
+  mcp/server.ts      MCP-server, tools en toegangscontrole
+src/preload/         veilige brug naar de renderer (contextIsolation, sandbox)
+src/renderer/        React-UI (Monaco, xterm.js)
+src/shared/          gedeelde types
+tests/               vitest (unit + integratie)
+```
+
+## Bekende beperkingen / volgende stappen
+
+- Lokale sites op Windows: tinker werkt, maar `read_log` gebruikt POSIX-tools (`ls`, `tail`).
+- Nog geen lokale terminal (alleen SSH); daarvoor is `node-pty` nodig.
+- Geen code-signing/notarisatie geconfigureerd voor `npm run dist`.
+- Ideeën: autocomplete op basis van de modellen van een site, resultaten als tabel, Docker/Sail-sites, geplande scripts, export/import van servers.

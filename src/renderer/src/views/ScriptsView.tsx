@@ -2,7 +2,7 @@ import Editor from '@monaco-editor/react'
 import { Bot, ChevronDown, ChevronRight, Code2, Copy, FileCode2, Folder, Play, Plus, Search, SquareTerminal, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState, type DragEvent } from 'react'
 import type { StateSnapshot } from '@shared/api'
-import { applyParams, parseParams } from '@shared/params'
+import { applyParams, looksLikeShell, parseParams } from '@shared/params'
 import type { ExecResult, RunOutcome, Snippet, Target, TinkerResult } from '@shared/types'
 import { ParamsDialog } from '../components/ParamsDialog'
 import { ExecResultCard, TinkerResultCard } from '../components/Results'
@@ -334,6 +334,14 @@ export function ScriptsView({ state, request }: { state: StateSnapshot; request:
             ]}
           />
         </div>
+        {draft.kind === 'tinker' && looksLikeShell(draft.body) && (
+          <div className="callout warn kind-hint">
+            <span className="grow">Dit lijkt een shell-commando, maar het script staat op Tinker en wordt als PHP uitgevoerd.</span>
+            <button type="button" className="btn" onClick={() => setDraft({ ...draft, kind: 'shell' })}>
+              Omzetten naar Shell
+            </button>
+          </div>
+        )}
         <Split
           storageKey="scripts"
           vertical

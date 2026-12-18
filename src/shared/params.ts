@@ -56,3 +56,9 @@ export function applyParams(body: string, kind: SnippetKind, values: Record<stri
   }
   return body.replace(PATTERN, (_m, name: string) => resolved.get(name) ?? '')
 }
+
+/** Eerste regel met inhoud begint met een typisch shell-commando, iets dat als PHP nooit geldig is. */
+export function looksLikeShell(body: string): boolean {
+  const first = body.split('\n').map((l) => l.trim()).find((l) => l && !l.startsWith('#') && !l.startsWith('//'))
+  return !!first && /^(php\s+artisan|composer|sudo|cd|ls|df|du|git|npm|cat|tail|grep|free|uptime)(\s|$)/.test(first)
+}

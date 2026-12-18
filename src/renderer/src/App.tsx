@@ -155,8 +155,8 @@ function Shell({ state }: { state: StateSnapshot }) {
         id: `script:${s.id}`,
         group: 'Scripts',
         label: s.name,
-        hint: s.kind === 'shell' ? 'shell' : 'tinker',
-        keywords: s.description,
+        hint: [s.group, s.kind === 'shell' ? 'shell' : 'tinker'].filter(Boolean).join(' · '),
+        keywords: [s.description, s.group].filter(Boolean).join(' '),
         icon: <FileCode2 />,
         run: () => openScript({ snippetId: s.id })
       })),

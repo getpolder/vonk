@@ -1,6 +1,6 @@
 import Editor from '@monaco-editor/react'
-import { Bot, Code2, Copy, FileCode2, Play, Plus, Search, SquareTerminal, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Bot, ChevronDown, ChevronRight, Code2, Copy, FileCode2, Folder, Play, Plus, Search, SquareTerminal, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useState, type DragEvent } from 'react'
 import type { StateSnapshot } from '@shared/api'
 import { applyParams, parseParams } from '@shared/params'
 import type { ExecResult, RunOutcome, Snippet, Target, TinkerResult } from '@shared/types'
@@ -39,6 +39,9 @@ export function ScriptsView({ state, request }: { state: StateSnapshot; request:
   const [tinkerResults, setTinkerResults] = useState<RunOutcome<TinkerResult>[]>([])
   const [askParams, setAskParams] = useState(false)
   const params = parseParams(draft.body)
+  const [collapsed, setCollapsed] = usePersistent<string[]>('scripts:collapsed', [])
+  const [renamingGroup, setRenamingGroup] = useState<string | null>(null)
+  const [dropGroup, setDropGroup] = useState<string | null>(null)
   const paramsKey = `vonk:params:${draft.id ?? 'nieuw'}`
 
   const saved = snippets.find((s) => s.id === selectedId)
@@ -70,7 +73,7 @@ export function ScriptsView({ state, request }: { state: StateSnapshot; request:
 
   const save = async () => {
     if (!draft.name.trim()) return feedback.toast('Geef het script een naam.', 'error')
-    const s = await window.vonk.saveSnippet(draft)
+    const s = await window.vonk.saveSnippet({ ...draft, group: draft.group?.trim() || undefined })
     setSelectedId(s.id)
     setDraft(s)
     feedback.toast('Script opgeslagen')
@@ -131,7 +134,83 @@ export function ScriptsView({ state, request }: { state: StateSnapshot; request:
   })
 
   const q = query.toLowerCase()
-  const list = snippets.filter((s) => !q || s.name.toLowerCase().includes(q) || s.body.toLowerCase().includes(q))
+  const list = snippets.filter(
+    (s) => !q || s.name.toLowerCase().includes(q) || s.body.toLowerCase().includes(q) || (s.group ?? '').toLowerCase().includes(q)
+  )
+
+  // Groepen: alfabetisch, scripts zonder groep onderaan.
+  const allGroups = useMemo(
+    () => [...new Set(snippets.map((s) => s.group?.trim()).filter((g): g is string => !!g))].sort((a, b) => a.localeCompare(b)),
+    [snippets]
+  )
+  const grouped = useMemo(() => {
+    const map = new Map<string, Snippet[]>()
+    for (const sn of list) {
+      const g = sn.group?.trim() || ''
+      map.set(g, [...(map.get(g) ?? []), sn])
+    }
+    for (const items of map.values()) items.sort((a, b) => a.name.localeCompare(b.name))
+    return [...map.entries()].sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)))
+  }, [list])
+  const showGroups = allGroups.length > 0
+  const isCollapsed = (g: string) => !q && collapsed.includes(g)
+  const toggleGroup = (g: string) => setCollapsed((c) => (c.includes(g) ? c.filter((x) => x !== g) : [...c, g]))
+
+  const moveToGroup = async (id: string, group: string) => {
+    const sn = snippets.find((x) => x.id === id)
+    if (!sn || (sn.group?.trim() || '') === group) return
+    await window.vonk.saveSnippet({ ...sn, group: group || undefined })
+    if (id === selectedId) setDraft((d) => ({ ...d, group: group || undefined }))
+    feedback.toast(group ? `“${sn.name}” staat nu in ${group}` : `“${sn.name}” staat nu zonder groep`)
+  }
+
+  const renameGroup = async (from: string, to: string) => {
+    to = to.trim()
+    setRenamingGroup(null)
+    if (!to || to === from) return
+    for (const sn of snippets.filter((x) => x.group?.trim() === from)) await window.vonk.saveSnippet({ ...sn, group: to })
+    if (draft.group?.trim() === from) setDraft((d) => ({ ...d, group: to }))
+    setCollapsed((c) => c.map((x) => (x === from ? to : x)))
+  }
+
+  const dropProps = (g: string) => ({
+    onDragOver: (e: DragEvent) => {
+      if (!e.dataTransfer.types.includes('application/x-vonk-script')) return
+      e.preventDefault()
+      e.dataTransfer.dropEffect = 'move'
+      if (dropGroup !== g) setDropGroup(g)
+    },
+    onDragLeave: (e: DragEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropGroup((d) => (d === g ? null : d))
+    },
+    onDrop: (e: DragEvent) => {
+      e.preventDefault()
+      setDropGroup(null)
+      const id = e.dataTransfer.getData('application/x-vonk-script')
+      if (id) void moveToGroup(id, g)
+    }
+  })
+
+  const renderItem = (sn: Snippet) => (
+    <button
+      key={sn.id}
+      className={`list-item ${sn.id === selectedId ? 'active' : ''}`}
+      onClick={() => sn.id !== selectedId && open(sn)}
+      draggable={showGroups}
+      onDragStart={(e) => {
+        e.dataTransfer.setData('application/x-vonk-script', sn.id)
+        e.dataTransfer.effectAllowed = 'move'
+      }}
+      onDragEnd={() => setDropGroup(null)}
+    >
+      <KindIcon kind={sn.kind} />
+      <div className="grow">
+        <div className="title ellipsis">{sn.name}</div>
+        <div className="sub ellipsis">{sn.description || sn.body.split('\n')[0]}</div>
+      </div>
+      {sn.mcpExposed && <Bot size={14} className="subtle" aria-label="Beschikbaar voor agents" />}
+    </button>
+  )
   const results = draft.kind === 'shell' ? shellResults.length : tinkerResults.length
 
   return (
@@ -147,16 +226,45 @@ export function ScriptsView({ state, request }: { state: StateSnapshot; request:
           </button>
         </div>
         <div className="master-list">
-          {list.map((s) => (
-            <button key={s.id} className={`list-item ${s.id === selectedId ? 'active' : ''}`} onClick={() => s.id !== selectedId && open(s)}>
-              <KindIcon kind={s.kind} />
-              <div className="grow">
-                <div className="title ellipsis">{s.name}</div>
-                <div className="sub ellipsis">{s.description || s.body.split('\n')[0]}</div>
+          {!showGroups && list.map(renderItem)}
+          {showGroups &&
+            grouped.map(([g, items]) => (
+              <div key={g || '∅'} className={`script-group ${dropGroup === g ? 'drop' : ''}`} {...dropProps(g)}>
+                <div className="script-group-head">
+                  {renamingGroup === g && g ? (
+                    <input
+                      className="group-rename"
+                      autoFocus
+                      defaultValue={g}
+                      onBlur={(e) => void renameGroup(g, e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+                        if (e.key === 'Escape') setRenamingGroup(null)
+                      }}
+                    />
+                  ) : (
+                    <button
+                      className="group-toggle"
+                      onClick={() => toggleGroup(g)}
+                      onDoubleClick={() => g && setRenamingGroup(g)}
+                      title={g ? 'Klik om in te klappen, dubbelklik om te hernoemen' : undefined}
+                    >
+                      <ChevronRight className={isCollapsed(g) ? '' : 'open'} />
+                      <span className="ellipsis">{g || 'Zonder groep'}</span>
+                      <span className="group-count">{items.length}</span>
+                    </button>
+                  )}
+                  <button
+                    className="group-add"
+                    title={g ? `Nieuw script in ${g}` : 'Nieuw script'}
+                    onClick={() => open(null, { ...EMPTY, group: g || undefined })}
+                  >
+                    <Plus />
+                  </button>
+                </div>
+                {!isCollapsed(g) && items.map(renderItem)}
               </div>
-              {s.mcpExposed && <Bot size={14} className="subtle" aria-label="Beschikbaar voor agents" />}
-            </button>
-          ))}
+            ))}
           {!list.length && <div className="subtle small" style={{ padding: 10 }}>Geen scripts gevonden.</div>}
         </div>
       </aside>
@@ -171,6 +279,21 @@ export function ScriptsView({ state, request }: { state: StateSnapshot; request:
               onChange={(e) => setDraft({ ...draft, name: e.target.value })}
             />
             {dirty && <span className="dirty-dot" title="Niet opgeslagen" />}
+            <label className="group-field" title="Groep (map) in de bibliotheek">
+              <Folder />
+              <input
+                list="script-groups"
+                placeholder="Geen groep"
+                value={draft.group ?? ''}
+                onChange={(e) => setDraft({ ...draft, group: e.target.value || undefined })}
+              />
+              <ChevronDown className="chev" />
+              <datalist id="script-groups">
+                {allGroups.map((g) => (
+                  <option key={g} value={g} />
+                ))}
+              </datalist>
+            </label>
           </div>
           <input
             className="desc-input small"

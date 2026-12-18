@@ -611,19 +611,19 @@ details.disclosure > .disclosure-body { margin-top: 12px; }
 .settings-section:last-child { border-bottom: none; }
 .settings-section h2 { margin-bottom: 4px; }
 
-/* Tabbladen in Tinker */
-.tinker-tabs { display: flex; align-items: stretch; gap: 0; height: 32px; padding: 0 6px; background: var(--bg); border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; flex-shrink: 0; }
-.tinker-tab { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 200px; padding: 0 6px 0 10px; font-size: 12px; color: var(--text-2); cursor: default; border-right: 1px solid var(--border); position: relative; user-select: none; }
-.tinker-tab:first-child { border-left: 1px solid var(--border); }
-.tinker-tab:hover { background: var(--hover); }
-.tinker-tab.active { background: var(--toolbar); color: var(--text); margin-bottom: -1px; }
-.tinker-tab.active::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--brand); }
-.tinker-tab .tab-close { display: grid; place-items: center; width: 18px; height: 18px; border: 0; border-radius: 4px; background: none; color: var(--text-3); padding: 0; opacity: 0; }
-.tinker-tab:hover .tab-close, .tinker-tab.active .tab-close { opacity: 1; }
-.tinker-tab .tab-close:hover { background: var(--hover); color: var(--text); }
+/* Tabbladen in Tinker: rustige chips, net als de segmented control */
+.tinker-tabs { display: flex; align-items: center; gap: 2px; height: 38px; padding: 0 8px; background: var(--bg); border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; flex-shrink: 0; }
+.tinker-tab { display: flex; align-items: center; gap: 7px; height: 26px; min-width: 0; max-width: 200px; padding: 0 4px 0 10px; border-radius: 6px; font-size: 12.5px; color: var(--text-2); cursor: default; user-select: none; flex-shrink: 0; transition: background 0.1s, color 0.1s; }
+.tinker-tab:hover { background: var(--hover); color: var(--text); }
+.tinker-tab.active { background: var(--selected); color: var(--text); box-shadow: var(--selected-ring); font-weight: 500; }
+.tinker-tab .dot { width: 6px; height: 6px; }
+.tinker-tab .tab-num { color: var(--text-3); font-weight: 400; }
+.tinker-tab .tab-close { display: grid; place-items: center; width: 18px; height: 18px; border: 0; border-radius: 4px; background: none; color: var(--text-3); padding: 0; visibility: hidden; }
+.tinker-tab:hover .tab-close, .tinker-tab.active .tab-close { visibility: visible; }
+.tinker-tab .tab-close:hover { background: var(--surface-3); color: var(--text); }
 .tinker-tab .tab-close svg { width: 12px; height: 12px; }
-.tab-rename { width: 120px; height: 20px; font: inherit; padding: 0 4px; border: 1px solid var(--selected-ring); border-radius: 4px; background: var(--surface, var(--toolbar)); color: var(--text); }
-.tab-add { display: grid; place-items: center; width: 28px; border: 0; background: none; color: var(--text-3); }
+.tab-rename { width: 120px; height: 20px; font: inherit; padding: 0 4px; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--surface); color: var(--text); outline: none; }
+.tab-add { display: grid; place-items: center; width: 26px; height: 26px; margin-left: 2px; border: 0; border-radius: 6px; background: none; color: var(--text-3); flex-shrink: 0; }
 .tab-add:hover { color: var(--text); background: var(--hover); }
 .tab-add svg { width: 14px; height: 14px; }
 .spinner.tiny { width: 10px; height: 10px; border-width: 1.5px; }
@@ -656,3 +656,26 @@ details.disclosure > .disclosure-body { margin-top: 12px; }
 .live-dot { display: inline-flex; align-items: center; gap: 6px; }
 .live-dot::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #22c55e; animation: pulse 2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.35; } }
+
+/* Scriptgroepen */
+.script-group { border-radius: 8px; margin-bottom: 2px; }
+.script-group.drop { background: var(--hover); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.script-group-head { display: flex; align-items: center; gap: 2px; padding: 8px 2px 2px 2px; }
+.script-group:first-child .script-group-head { padding-top: 2px; }
+.group-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; height: 24px; padding: 0 6px 0 2px; border: 0; border-radius: 6px; background: none; font-size: 11px; font-weight: 600; letter-spacing: 0.025em; text-transform: uppercase; color: var(--text-3); text-align: left; }
+.group-toggle:hover { color: var(--text-2); }
+.group-toggle svg { width: 12px; height: 12px; flex-shrink: 0; transition: transform 0.12s; }
+.group-toggle svg.open { transform: rotate(90deg); }
+.group-count { margin-left: auto; font-weight: 500; letter-spacing: 0; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.group-add { display: grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: 5px; background: none; color: var(--text-3); visibility: hidden; flex-shrink: 0; }
+.script-group-head:hover .group-add { visibility: visible; }
+.group-add:hover { background: var(--hover); color: var(--text); }
+.group-add svg { width: 13px; height: 13px; }
+.group-rename { flex: 1; height: 24px; font: inherit; font-size: 12px; padding: 0 6px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); color: var(--text); outline: none; }
+.group-field { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; color: var(--text-3); flex-shrink: 0; }
+.group-field:focus-within { border-color: var(--border-strong); }
+.group-field svg { width: 13px; height: 13px; }
+.group-field input { width: 120px; border: 0; background: none; font: inherit; font-size: 12.5px; color: var(--text); outline: none; }
+.group-field input::placeholder { color: var(--text-3); }
+.group-field input::-webkit-calendar-picker-indicator { display: none !important; }
+.group-field .chev { width: 12px; height: 12px; color: var(--text-3); pointer-events: none; }

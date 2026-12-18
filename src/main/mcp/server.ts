@@ -538,17 +538,18 @@ try {
       'list_snippets',
       {
         title: 'Opgeslagen scripts',
-        description: 'Toont de opgeslagen scripts/snippets die agents mogen uitvoeren.',
-        inputSchema: {},
+        description: 'Toont de opgeslagen scripts/snippets die agents mogen uitvoeren, met hun groep.',
+        inputSchema: { group: z.string().optional().describe('Alleen scripts uit deze groep (hoofdletterongevoelig)') },
         annotations: { readOnlyHint: true }
       },
-      async () =>
+      async ({ group }) =>
         textResult(
           this.store.all.snippets
-            .filter((s) => s.mcpExposed)
+            .filter((s) => s.mcpExposed && (!group || (s.group ?? '').toLowerCase() === group.toLowerCase()))
             .map((s) => ({
               id: s.id,
               name: s.name,
+              group: s.group ?? null,
               kind: s.kind,
               description: s.description,
               params: parseParams(s.body),

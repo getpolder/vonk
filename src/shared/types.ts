@@ -105,6 +105,8 @@ export interface Snippet {
   kind: SnippetKind
   body: string
   description?: string
+  /** Map in de scriptbibliotheek, bv. "Deploy" of "Klant X". */
+  group?: string
   /** Mag een agent dit snippet via MCP uitvoeren? */
   mcpExposed: boolean
 }

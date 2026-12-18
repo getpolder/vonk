@@ -120,6 +120,20 @@ export function TinkerView(props: {
     if (!s.length) return 'Nieuw'
     return s.length === 1 ? s[0].name : `${s[0].name} +${s.length - 1}`
   }
+  // Tabbladen met dezelfde naam krijgen een volgnummer, zodat ze uit elkaar te houden zijn.
+  const tabNumbers = useMemo(() => {
+    const seen = new Map<string, number>()
+    const totals = new Map<string, number>()
+    for (const t of tabs) totals.set(tabTitle(t), (totals.get(tabTitle(t)) ?? 0) + 1)
+    return new Map(
+      tabs.map((t) => {
+        const title = tabTitle(t)
+        const n = (seen.get(title) ?? 0) + 1
+        seen.set(title, n)
+        return [t.id, (totals.get(title) ?? 0) > 1 ? n : 0]
+      })
+    )
+  }, [tabs, state.data.sites]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const addTab = (init: Partial<TinkerTab> = {}) => {
     const t: TinkerTab = { id: newId(), code: '', targets: tab?.targets ?? [], ...init }
@@ -328,7 +342,10 @@ export function TinkerView(props: {
                   }}
                 />
               ) : (
-                <span className="ellipsis">{tabTitle(t)}</span>
+                <span className="ellipsis">
+                  {tabTitle(t)}
+                  {tabNumbers.get(t.id) ? <span className="tab-num"> {tabNumbers.get(t.id)}</span> : null}
+                </span>
               )}
               {running.has(t.id) && <span className="spinner tiny" />}
               <button

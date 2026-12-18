@@ -210,7 +210,7 @@ function registerIpc(): void {
 
 function applyTheme(): void {
   nativeTheme.themeSource = store.all.settings.theme
-  win?.setBackgroundColor(nativeTheme.shouldUseDarkColors ? '#17191e' : '#f6f7f9')
+  win?.setBackgroundColor(nativeTheme.shouldUseDarkColors ? '#18181b' : '#f5f5f6')
 }
 
 function createWindow(): void {
@@ -220,7 +220,7 @@ function createWindow(): void {
     minWidth: 960,
     minHeight: 600,
     title: 'Vonk',
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#17191e' : '#f6f7f9',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#18181b' : '#f5f5f6',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

@@ -14,18 +14,18 @@ export interface TerminalTab {
 
 const THEMES: Record<EffectiveTheme, ITheme> = {
   dark: {
-    background: '#17191e',
-    foreground: '#d8dbe0',
-    cursor: '#d8dbe0',
-    selectionBackground: '#3a4a66',
+    background: '#18181b',
+    foreground: '#e4e4e7',
+    cursor: '#e4e4e7',
+    selectionBackground: '#3f3f46',
     black: '#2c3038', red: '#e5605f', green: '#4cae78', yellow: '#dba13f', blue: '#4f86ec', magenta: '#b49cf0', cyan: '#4fb3c4', white: '#d8dbe0',
     brightBlack: '#707884', brightRed: '#ec7a79', brightGreen: '#6cc391', brightYellow: '#e6b75f', brightBlue: '#6b9af0', brightMagenta: '#c6b2f4', brightCyan: '#6fc6d4', brightWhite: '#ffffff'
   },
   light: {
-    background: '#f6f7f9',
-    foreground: '#1c2027',
-    cursor: '#1c2027',
-    selectionBackground: '#cfdcf5',
+    background: '#f5f5f6',
+    foreground: '#18181b',
+    cursor: '#18181b',
+    selectionBackground: '#e4e4e7',
     black: '#1c2027', red: '#c4373a', green: '#23804f', yellow: '#a8670f', blue: '#2c66d6', magenta: '#7a45c9', cyan: '#147a8a', white: '#8a929f',
     brightBlack: '#565f6d', brightRed: '#d84a4d', brightGreen: '#2f9960', brightYellow: '#bf7a17', brightBlue: '#3d78e6', brightMagenta: '#8c58d8', brightCyan: '#1b8fa1', brightWhite: '#b6bcc6'
   }

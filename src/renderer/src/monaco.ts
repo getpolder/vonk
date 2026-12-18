@@ -47,14 +47,14 @@ monaco.editor.defineTheme('vonk-dark', {
     { token: 'comment.php', foreground: '6b7380', fontStyle: 'italic' }
   ],
   colors: {
-    'editor.background': '#1d2026',
-    'editor.lineHighlightBackground': '#21242a',
+    'editor.background': '#1f1f23',
+    'editor.lineHighlightBackground': '#242428',
     'editor.lineHighlightBorder': '#00000000',
-    'editorLineNumber.foreground': '#4b515b',
-    'editorLineNumber.activeForeground': '#a1a8b3',
-    'editorGutter.background': '#1d2026',
-    'editorWidget.background': '#24272e',
-    'editorWidget.border': '#3a3f48'
+    'editorLineNumber.foreground': '#52525b',
+    'editorLineNumber.activeForeground': '#a1a1aa',
+    'editorGutter.background': '#1f1f23',
+    'editorWidget.background': '#27272a',
+    'editorWidget.border': '#3f3f46'
   }
 })
 
@@ -70,11 +70,11 @@ monaco.editor.defineTheme('vonk-light', {
   ],
   colors: {
     'editor.background': '#ffffff',
-    'editor.lineHighlightBackground': '#f8f9fa',
+    'editor.lineHighlightBackground': '#fafafa',
     'editor.lineHighlightBorder': '#00000000',
-    'editorLineNumber.foreground': '#b6bcc6',
-    'editorLineNumber.activeForeground': '#565f6d',
-    'editorWidget.border': '#cdd2da'
+    'editorLineNumber.foreground': '#c4c4cc',
+    'editorLineNumber.activeForeground': '#52525b',
+    'editorWidget.border': '#d4d4d8'
   }
 })
 

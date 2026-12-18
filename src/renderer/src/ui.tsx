@@ -73,7 +73,7 @@ export function Segmented<T extends string>(props: {
 const ENV_META: Record<Site['environment'], { label: string; tone: string }> = {
   production: { label: 'Productie', tone: 'danger' },
   staging: { label: 'Staging', tone: 'warn' },
-  development: { label: 'Development', tone: 'accent' },
+  development: { label: 'Development', tone: 'info' },
   local: { label: 'Lokaal', tone: 'ok' }
 }
 

@@ -7,13 +7,14 @@
   "license": "UNLICENSED",
   "private": true,
   "scripts": {
+    "predev": "node scripts/dev-app-name.mjs",
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
     "dist": "electron-vite build && electron-builder",
-    "postinstall": "electron-builder install-app-deps"
+    "postinstall": "electron-builder install-app-deps && node scripts/dev-app-name.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",

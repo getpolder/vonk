@@ -48,7 +48,8 @@ monaco.editor.defineTheme('vonk-dark', {
   ],
   colors: {
     'editor.background': '#1d2026',
-    'editor.lineHighlightBackground': '#24272e',
+    'editor.lineHighlightBackground': '#21242a',
+    'editor.lineHighlightBorder': '#00000000',
     'editorLineNumber.foreground': '#4b515b',
     'editorLineNumber.activeForeground': '#a1a8b3',
     'editorGutter.background': '#1d2026',
@@ -69,7 +70,7 @@ monaco.editor.defineTheme('vonk-light', {
   ],
   colors: {
     'editor.background': '#ffffff',
-    'editor.lineHighlightBackground': '#f5f7fa',
+    'editor.lineHighlightBackground': '#f8f9fa',
     'editor.lineHighlightBorder': '#00000000',
     'editorLineNumber.foreground': '#b6bcc6',
     'editorLineNumber.activeForeground': '#565f6d',
@@ -87,6 +88,7 @@ export const EDITOR_OPTIONS = {
   automaticLayout: true,
   padding: { top: 12, bottom: 12 },
   renderLineHighlight: 'line',
+  renderLineHighlightOnlyWhenFocus: true,
   overviewRulerLanes: 0,
   hideCursorInOverviewRuler: true,
   scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10, useShadows: false },

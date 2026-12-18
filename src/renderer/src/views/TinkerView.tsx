@@ -78,12 +78,10 @@ export function TinkerView(props: {
     <>
       <div className="toolbar">
         <TargetSelect state={state} value={targets} onChange={props.onTargets} sitesOnly />
-        <button className="btn primary" disabled={running} onClick={() => run()}>
+        <button className="btn primary" disabled={running} onClick={() => run()} title={`Uitvoeren (${MOD}↵)`}>
           {running ? <span className="spinner" /> : <Play />}
           {running ? 'Bezig…' : 'Uitvoeren'}
-          {!running && <Kbd>{MOD}↵</Kbd>}
         </button>
-        <div className="divider" />
         <Switch
           checked={rollback}
           onChange={setRollback}
@@ -102,9 +100,11 @@ export function TinkerView(props: {
       {prodSites.length > 0 && (
         <div className={`env-banner ${rollback ? 'safe' : ''}`}>
           {rollback ? <ShieldCheck /> : <AlertTriangle />}
-          {rollback
-            ? `Productie (${prodSites.map((s) => s.name).join(', ')}) – rollback staat aan, databasewijzigingen worden teruggedraaid.`
-            : `Je werkt op productie: ${prodSites.map((s) => s.name).join(', ')}`}
+          <strong>Productie</strong>
+          <span>
+            {prodSites.map((s) => s.name).join(', ')}
+            {rollback ? ' · rollback aan, databasewijzigingen worden teruggedraaid' : ''}
+          </span>
         </div>
       )}
       <Split

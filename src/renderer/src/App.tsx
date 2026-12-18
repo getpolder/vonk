@@ -216,13 +216,12 @@ function Shell({ state }: { state: StateSnapshot }) {
           <span className="grow label">Zoeken…</span>
           <Kbd>{MOD}K</Kbd>
         </button>
-        <div className="nav-section">Werkruimte</div>
-        {NAV.filter((n) => n.section === 'work').map((n) => (
+                {NAV.filter((n) => n.section === 'work').map((n) => (
           <NavItem key={n.id} collapsed={collapsed} active={view === n.id} icon={n.icon} label={n.label} onClick={() => setView(n.id)}>
             {n.id === 'terminal' && terminals.length > 0 && <span className="count">{terminals.length}</span>}
           </NavItem>
         ))}
-        <div className="nav-section">Beheer</div>
+        <div className="nav-gap" />
         {NAV.filter((n) => n.section === 'manage').map((n) => (
           <NavItem key={n.id} collapsed={collapsed} active={view === n.id} icon={n.icon} label={n.label} onClick={() => setView(n.id)}>
             {n.id === 'agents' && (

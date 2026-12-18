@@ -28,6 +28,8 @@
   --ok: #23804f;
   --ok-soft: #e5f4ec;
   --brand: #e2702b;
+  --control-on: #3a414c;
+  --control-on-fg: #ffffff;
   --code-bg: #f7f8fa;
   --shadow-sm: none;
   --shadow-md: 0 4px 12px rgba(16, 24, 40, 0.08), 0 1px 3px rgba(16, 24, 40, 0.06);
@@ -66,6 +68,8 @@
   --ok: #4cae78;
   --ok-soft: rgba(76, 174, 120, 0.14);
   --brand: #ee8240;
+  --control-on: #cfd3d9;
+  --control-on-fg: #17191e;
   --code-bg: #191b20;
   --shadow-sm: none;
   --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.35);
@@ -201,15 +205,16 @@ select.input { padding-right: 26px; appearance: none; background-image: url("dat
   content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%;
   background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); transition: transform 0.15s;
 }
-.switch input:checked + .track { background: var(--accent); }
+.switch input:checked + .track { background: var(--control-on); }
+.switch input:checked + .track::after { background: var(--control-on-fg); }
 .switch input:checked + .track::after { transform: translateX(12px); }
 .switch input:focus-visible + .track { box-shadow: var(--focus); }
 .switch.warn input:checked + .track { background: var(--warn); }
 
 /* checkbox */
 .checkbox { appearance: none; width: 15px; height: 15px; margin: 0; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--surface); display: inline-grid; place-items: center; flex-shrink: 0; cursor: pointer; }
-.checkbox:checked { background: var(--accent); border-color: var(--accent); }
-.checkbox:checked::after { content: ''; width: 8px; height: 4px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg) translate(1px, -1px); }
+.checkbox:checked { background: var(--control-on); border-color: var(--control-on); }
+.checkbox:checked::after { content: ''; width: 8px; height: 4px; border-left: 2px solid var(--control-on-fg); border-bottom: 2px solid var(--control-on-fg); transform: rotate(-45deg) translate(1px, -1px); }
 .checkbox:focus-visible { box-shadow: var(--focus); outline: none; }
 
 /* segmented */

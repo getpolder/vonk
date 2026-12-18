@@ -269,6 +269,8 @@ function createWindow(): void {
     title: 'Vonk',
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#18181b' : '#f5f5f6',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    // Vaste plek, zodat de ingeklapte zijbalk (52px) en --tl-inset in de CSS erop kunnen rekenen.
+    trafficLightPosition: { x: 14, y: 13 },
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: true,

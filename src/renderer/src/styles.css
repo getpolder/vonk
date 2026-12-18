@@ -307,7 +307,14 @@ select.input { padding-right: 26px; appearance: none; background-image: url("dat
 /* Ingeklapte zijbalk: alleen iconen, zodat de werkruimte de ruimte krijgt */
 .app { transition: grid-template-columns 0.16s ease; }
 .app.collapsed { grid-template-columns: 52px 1fr; }
-.platform-darwin.app.collapsed { grid-template-columns: 76px 1fr; } /* ruimte voor de vensterknoppen */
+/*
+ * macOS: de vensterknoppen (x 14 t/m 66, zie trafficLightPosition) vallen bij een ingeklapte zijbalk
+ * deels over de eerste balk van de view. Die balken schuiven dan --tl-inset naar rechts.
+ */
+.main { --tl-inset: 0px; }
+.platform-darwin.app.collapsed .main { --tl-inset: 24px; }
+.master:first-child > .master-head { padding-left: calc(10px + var(--tl-inset)); }
+.artisan-view > .toolbar:first-child, .logs-view > .toolbar:first-child { padding-left: calc(12px + var(--tl-inset)); }
 .app.collapsed .sidebar { padding-left: 6px; padding-right: 6px; align-items: center; }
 .app.collapsed .label, .app.collapsed .search-trigger kbd, .app.collapsed .search-trigger .kbd { display: none; }
 .app.collapsed .brand { padding: 2px 0 12px; }
@@ -380,14 +387,6 @@ main.main { min-width: 0; min-height: 0; display: flex; flex-direction: column; 
 .callout.warn { background: var(--warn-soft); color: var(--warn); }
 .callout.ok { background: var(--ok-soft); color: var(--ok); }
 .callout.kind-hint { margin: 8px 12px 0; align-items: center; }
-.callout.check-output { min-width: 0; }
-.callout.check-output > div { min-width: 0; }
-.callout.check-output .mono { white-space: pre-wrap; overflow-wrap: anywhere; }
-.callout.check-output .check-hint { margin: 8px 0 0; color: var(--text-2); font-family: inherit; }
-.callout.check-output { min-width: 0; }
-.callout.check-output > div { min-width: 0; }
-.callout.check-output .mono { white-space: pre-wrap; overflow-wrap: anywhere; }
-.callout.check-output .check-hint { margin: 8px 0 0; color: var(--text-2); font-family: inherit; }
 .callout.check-output { min-width: 0; }
 .callout.check-output > div { min-width: 0; }
 .callout.check-output .mono { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -611,7 +610,7 @@ details.disclosure > .disclosure-body { margin-top: 12px; }
    Terminal & activiteit
    ========================================================================== */
 
-.term-tabs { display: flex; align-items: flex-end; gap: 2px; padding: 6px 8px 0; background: var(--toolbar); border-bottom: 1px solid var(--border); min-height: 40px; flex-shrink: 0; }
+.term-tabs { display: flex; align-items: flex-end; gap: 2px; padding: 6px 8px 0 calc(8px + var(--tl-inset)); background: var(--toolbar); border-bottom: 1px solid var(--border); min-height: 40px; flex-shrink: 0; }
 .term-tab { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px 0 12px; border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; cursor: pointer; color: var(--text-2); font-weight: 500; margin-bottom: -1px; }
 .term-tab:hover { color: var(--text); background: var(--hover); }
 .term-tab.active { background: var(--bg); color: var(--text); border-color: var(--border); }
@@ -628,7 +627,7 @@ details.disclosure > .disclosure-body { margin-top: 12px; }
 .settings-section h2 { margin-bottom: 4px; }
 
 /* Tabbladen in Tinker: rustige chips, net als de segmented control */
-.tinker-tabs { display: flex; align-items: center; gap: 2px; height: 38px; padding: 0 8px; background: var(--bg); border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; flex-shrink: 0; }
+.tinker-tabs { display: flex; align-items: center; gap: 2px; height: 38px; padding: 0 8px 0 calc(8px + var(--tl-inset)); background: var(--bg); border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; flex-shrink: 0; }
 .tinker-tab { display: flex; align-items: center; gap: 7px; height: 26px; min-width: 0; max-width: 200px; padding: 0 4px 0 10px; border-radius: 6px; font-size: 12.5px; color: var(--text-2); cursor: default; user-select: none; flex-shrink: 0; transition: background 0.1s, color 0.1s; }
 .tinker-tab:hover { background: var(--hover); color: var(--text); }
 .tinker-tab.active { background: var(--selected); color: var(--text); box-shadow: var(--selected-ring); font-weight: 500; }

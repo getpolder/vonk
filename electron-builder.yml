@@ -6,6 +6,7 @@ directories:
 files:
   - out/**
   - package.json
+  - resources/icon.png
 asarUnpack:
   - resources/**
 mac:

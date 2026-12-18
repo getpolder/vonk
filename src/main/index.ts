@@ -11,6 +11,7 @@ import { McpHost } from './mcp/server'
 import { SshPool } from './ssh/pool'
 import { readSshConfig } from './ssh/sshConfig'
 import { Store } from './store'
+import icon from '../../resources/icon.png?asset'
 
 let win: BrowserWindow | null = null
 
@@ -271,6 +272,8 @@ function createWindow(): void {
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     // Vaste plek, zodat de ingeklapte zijbalk (52px) en --tl-inset in de CSS erop kunnen rekenen.
     trafficLightPosition: { x: 14, y: 13 },
+    // macOS haalt het icoon uit de app-bundle (icon.icns); Windows en Linux gebruiken dit.
+    icon,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: true,
@@ -293,6 +296,8 @@ function createWindow(): void {
 store.onChange(() => win?.webContents.send('state'))
 
 app.whenReady().then(async () => {
+  // In dev draait de algemene Electron.app; zet het Dock-icoon zelf. In de gebouwde app komt het uit icon.icns.
+  if (process.platform === 'darwin' && !app.isPackaged) app.dock?.setIcon(icon)
   nativeTheme.themeSource = store.all.settings.theme
   registerIpc()
   createWindow()

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <!-- Amber, merkkleur #f59e0b -->
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fcc44a"/>
+      <stop offset="0.55" stop-color="#f59e0b"/>
+      <stop offset="1" stop-color="#e07f08"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#000" flood-opacity="0.28"/>
+    </filter>
+    <filter id="bolt-shadow" filterUnits="userSpaceOnUse" x="200" y="200" width="624" height="660">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#7a3d00" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <!-- Tegel volgens het macOS-raster: 824×824 met marge 100 -->
+  <g filter="url(#shadow)">
+    <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)"/>
+  </g>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#sheen)"/>
+  <rect x="101" y="101" width="822" height="822" rx="185" fill="none" stroke="#ffffff" stroke-opacity="0.25" stroke-width="2"/>
+
+  <!-- Bliksem: zelfde vorm als het merkteken in de zijbalk (lucide zap), gevuld -->
+  <polygon filter="url(#bolt-shadow)" points="536 272 296 560 512 560 488 752 728 464 512 464 536 272" fill="#18181b" stroke="#18181b" stroke-width="38" stroke-linejoin="round"/>
+</svg>

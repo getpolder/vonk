@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { Client, type ClientChannel, type ConnectConfig, type PseudoTtyOptions } from 'ssh2'
 import type { ExecResult, Server } from '@shared/types'
+import { findAgentSocket } from './sshConfig'
 
 export interface SshDeps {
   getServer(id: string): Server | undefined
@@ -89,8 +90,7 @@ export class SshPool {
 
     switch (server.auth.type) {
       case 'agent':
-        config.agent = process.platform === 'win32' ? 'pageant' : process.env.SSH_AUTH_SOCK
-        if (!config.agent) throw new Error('Geen SSH-agent gevonden (SSH_AUTH_SOCK is leeg).')
+        config.agent = process.platform === 'win32' ? 'pageant' : findAgentSocket([server.host, server.name])
         config.agentForward = false
         break
       case 'key': {

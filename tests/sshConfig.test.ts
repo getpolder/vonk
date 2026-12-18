@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseSshConfig } from '../src/main/ssh/sshConfig'
+import { parseSshConfig, resolveAgentSocket } from '../src/main/ssh/sshConfig'
 
 describe('parseSshConfig', () => {
   it('leest hosts met defaults uit Host *', () => {
@@ -29,5 +29,46 @@ Host *.internal !secret
   it('eerste waarde wint, zoals bij OpenSSH', () => {
     const [h] = parseSshConfig('Host a\n  User first\n\nHost *\n  User second\n')
     expect(h.username).toBe('first')
+  })
+})
+
+describe('resolveAgentSocket', () => {
+  const op = '/home/u/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock'
+  const base = { hosts: ['web1'], home: '/home/u' }
+
+  it('IdentityAgent uit de config gaat voor SSH_AUTH_SOCK, zoals bij OpenSSH', () => {
+    const sock = resolveAgentSocket({
+      ...base,
+      env: { SSH_AUTH_SOCK: '/tmp/other.sock' },
+      configText: 'Host *\n  IdentityAgent "~/agent.sock"\n',
+      exists: () => true
+    })
+    expect(sock).toBe('/home/u/agent.sock')
+  })
+
+  it('slaat een SSH_AUTH_SOCK over die niet bestaat en valt terug op 1Password', () => {
+    const sock = resolveAgentSocket({
+      ...base,
+      env: { SSH_AUTH_SOCK: '~/.1password/agent.sock' },
+      configText: '',
+      exists: (p) => p === op
+    })
+    expect(sock).toBe(op)
+  })
+
+  it('leest IdentityAgent die naar een omgevingsvariabele verwijst', () => {
+    const sock = resolveAgentSocket({
+      ...base,
+      env: { MY_SOCK: '/tmp/mine.sock' },
+      configText: 'Host web1\n  IdentityAgent $MY_SOCK\n',
+      exists: () => true
+    })
+    expect(sock).toBe('/tmp/mine.sock')
+  })
+
+  it('noemt de geprobeerde paden als er geen agent draait', () => {
+    expect(() =>
+      resolveAgentSocket({ ...base, env: { SSH_AUTH_SOCK: '/tmp/gone.sock' }, configText: '', exists: () => false })
+    ).toThrow(/\/tmp\/gone\.sock/)
   })
 })

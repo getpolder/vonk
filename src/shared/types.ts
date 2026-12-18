@@ -61,7 +61,10 @@ export interface Snippet {
   mcpExposed: boolean
 }
 
+export type ThemePreference = 'system' | 'light' | 'dark'
+
 export interface Settings {
+  theme: ThemePreference
   mcp: {
     enabled: boolean
     port: number

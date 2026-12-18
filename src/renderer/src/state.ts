@@ -46,13 +46,6 @@ export function groupedTargets(state: StateSnapshot): { server: Pick<Server, 'id
   return groups
 }
 
-export const ENV_COLORS: Record<Site['environment'], string> = {
-  production: '#ed8796',
-  staging: '#eed49f',
-  development: '#8aadf4',
-  local: '#a6da95'
-}
-
 export function usePersistent<T>(key: string, initial: T): [T, (v: T) => void] {
   const [value, setValue] = useState<T>(() => {
     try {

@@ -1,50 +1,81 @@
 import Editor from '@monaco-editor/react'
+import { Bot, Code2, Copy, FileCode2, Play, Plus, Search, SquareTerminal, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { StateSnapshot } from '@shared/api'
 import type { ExecResult, RunOutcome, Snippet, Target, TinkerResult } from '@shared/types'
-import { ExecOutcome, TargetPicker, TinkerOutcome } from '../components/common'
+import { ExecResultCard, TinkerResultCard } from '../components/Results'
+import { TargetSelect } from '../components/TargetSelect'
+import { EDITOR_OPTIONS } from '../monaco'
 import { usePersistent } from '../state'
+import { useTheme } from '../theme'
+import { Empty, MenuButton, Segmented, Split, Switch, useFeedback } from '../ui'
 
-type Draft = Omit<Snippet, 'id'> & { id?: string }
+export type SnippetDraft = Omit<Snippet, 'id'> & { id?: string }
 
-const EMPTY: Draft = { name: '', kind: 'shell', body: '', description: '', mcpExposed: false }
+export interface ScriptsRequest {
+  nonce: number
+  snippetId?: string
+  draft?: SnippetDraft
+}
 
-export function ScriptsView({ state, initialDraft }: { state: StateSnapshot; initialDraft?: Draft | null }) {
+const EMPTY: SnippetDraft = { name: '', kind: 'shell', body: '', description: '', mcpExposed: false }
+
+function KindIcon({ kind }: { kind: Snippet['kind'] }) {
+  return <span className={`kind-icon ${kind}`}>{kind === 'shell' ? <SquareTerminal /> : <Code2 />}</span>
+}
+
+export function ScriptsView({ state, request }: { state: StateSnapshot; request: ScriptsRequest | null }) {
+  const { theme } = useTheme()
+  const feedback = useFeedback()
   const snippets = state.data.snippets
-  const [selectedId, setSelectedId] = useState<string | null>(snippets[0]?.id ?? null)
-  const [draft, setDraft] = useState<Draft>(snippets[0] ?? EMPTY)
+  const [selectedId, setSelectedId] = usePersistent<string | null>('scripts:selected', snippets[0]?.id ?? null)
+  const [draft, setDraft] = useState<SnippetDraft>(() => snippets.find((s) => s.id === selectedId) ?? snippets[0] ?? EMPTY)
+  const [query, setQuery] = useState('')
   const [targets, setTargets] = usePersistent<Target[]>('scripts:targets', [])
   const [running, setRunning] = useState(false)
   const [shellResults, setShellResults] = useState<RunOutcome<ExecResult>[]>([])
   const [tinkerResults, setTinkerResults] = useState<RunOutcome<TinkerResult>[]>([])
 
-  useEffect(() => {
-    if (initialDraft) {
-      setSelectedId(null)
-      setDraft(initialDraft)
-    }
-  }, [initialDraft])
+  const saved = snippets.find((s) => s.id === selectedId)
+  const dirty = !saved ? !!(draft.name || draft.body) : JSON.stringify(saved) !== JSON.stringify({ ...saved, ...draft })
 
-  const select = (s: Snippet) => {
-    setSelectedId(s.id)
-    setDraft(s)
+  const confirmDiscard = async () =>
+    !dirty ||
+    (await feedback.confirm({
+      title: 'Wijzigingen weggooien?',
+      message: 'Dit script heeft niet-opgeslagen wijzigingen.',
+      confirmLabel: 'Weggooien',
+      danger: true
+    }))
+
+  const open = async (s: Snippet | null, d: SnippetDraft = EMPTY) => {
+    if (!(await confirmDiscard())) return
+    setSelectedId(s?.id ?? null)
+    setDraft(s ?? d)
+    setShellResults([])
+    setTinkerResults([])
   }
 
-  const dirty = (() => {
-    const saved = snippets.find((s) => s.id === selectedId)
-    return !saved || JSON.stringify(saved) !== JSON.stringify(draft)
-  })()
+  useEffect(() => {
+    if (!request) return
+    if (request.draft) void open(null, request.draft)
+    else if (request.snippetId) void open(snippets.find((s) => s.id === request.snippetId) ?? null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request?.nonce])
 
   const save = async () => {
-    if (!draft.name.trim()) return alert('Geef het snippet een naam.')
-    const saved = await window.vonk.saveSnippet(draft)
-    setSelectedId(saved.id)
-    setDraft(saved)
+    if (!draft.name.trim()) return feedback.toast('Geef het script een naam.', 'error')
+    const s = await window.vonk.saveSnippet(draft)
+    setSelectedId(s.id)
+    setDraft(s)
+    feedback.toast('Script opgeslagen')
   }
 
   const remove = async () => {
-    if (!selectedId || !confirm(`Snippet "${draft.name}" verwijderen?`)) return
-    await window.vonk.deleteSnippet(selectedId)
+    if (!saved) return
+    const ok = await feedback.confirm({ title: `“${saved.name}” verwijderen?`, confirmLabel: 'Verwijderen', danger: true })
+    if (!ok) return
+    await window.vonk.deleteSnippet(saved.id)
     setSelectedId(null)
     setDraft(EMPTY)
   }
@@ -56,109 +87,160 @@ export function ScriptsView({ state, initialDraft }: { state: StateSnapshot; ini
   )
 
   const run = async () => {
-    if (!validTargets.length || !draft.body.trim()) return
+    if (!validTargets.length) return feedback.toast('Kies eerst waar het script moet draaien.', 'info')
+    if (!draft.body.trim()) return
     setRunning(true)
     setShellResults([])
     setTinkerResults([])
     try {
       if (draft.kind === 'shell') setShellResults(await window.vonk.runShell(validTargets, draft.body))
-      else setTinkerResults(await window.vonk.runTinker(validTargets, draft.body, { collectQueries: false }))
+      else setTinkerResults(await window.vonk.runTinker(validTargets, draft.body, {}))
+    } catch (e) {
+      feedback.toast((e as Error).message, 'error')
     } finally {
       setRunning(false)
     }
   }
 
+  // Cmd/Ctrl+S om op te slaan
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+        e.preventDefault()
+        if (dirty) void save()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  const q = query.toLowerCase()
+  const list = snippets.filter((s) => !q || s.name.toLowerCase().includes(q) || s.body.toLowerCase().includes(q))
+  const results = draft.kind === 'shell' ? shellResults.length : tinkerResults.length
+
   return (
-    <div className="scripts">
-      <div className="snippet-list">
-        <button
-          className="primary block"
-          onClick={() => {
-            setSelectedId(null)
-            setDraft(EMPTY)
-          }}
-        >
-          + Nieuw script
-        </button>
-        {snippets.map((s) => (
-          <button key={s.id} className={`snippet-item ${s.id === selectedId ? 'active' : ''}`} onClick={() => select(s)}>
-            <span className={`kind ${s.kind}`}>{s.kind === 'shell' ? '$' : 'php'}</span>
-            <span className="grow ellipsis">{s.name}</span>
-            {s.mcpExposed && <span className="badge" title="Beschikbaar voor agents via MCP">MCP</span>}
+    <div className="split">
+      <aside className="master">
+        <div className="master-head">
+          <div className="input-icon grow">
+            <Search />
+            <input className="input sm" placeholder="Scripts zoeken" value={query} onChange={(e) => setQuery(e.target.value)} />
+          </div>
+          <button className="btn sm icon" title="Nieuw script" onClick={() => open(null)}>
+            <Plus />
           </button>
-        ))}
-      </div>
-      <div className="snippet-editor">
-        <div className="toolbar wrap">
+        </div>
+        <div className="master-list">
+          {list.map((s) => (
+            <button key={s.id} className={`list-item ${s.id === selectedId ? 'active' : ''}`} onClick={() => s.id !== selectedId && open(s)}>
+              <KindIcon kind={s.kind} />
+              <div className="grow">
+                <div className="title ellipsis">{s.name}</div>
+                <div className="sub ellipsis">{s.description || s.body.split('\n')[0]}</div>
+              </div>
+              {s.mcpExposed && <Bot size={14} className="subtle" aria-label="Beschikbaar voor agents" />}
+            </button>
+          ))}
+          {!list.length && <div className="subtle small" style={{ padding: 10 }}>Geen scripts gevonden.</div>}
+        </div>
+      </aside>
+
+      <section className="grow" style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+        <div style={{ padding: '14px 18px 10px', background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
+          <div className="row">
+            <input
+              className="title-input"
+              placeholder="Naam van het script"
+              value={draft.name}
+              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+            />
+            {dirty && <span className="dirty-dot" title="Niet opgeslagen" />}
+          </div>
           <input
-            className="grow name-input"
-            placeholder="Naam"
-            value={draft.name}
-            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+            className="desc-input small"
+            placeholder="Korte omschrijving (ook zichtbaar voor agents)"
+            value={draft.description ?? ''}
+            onChange={(e) => setDraft({ ...draft, description: e.target.value })}
           />
         </div>
         <div className="toolbar">
-          <select value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as Snippet['kind'] })}>
-            <option value="shell">Shell</option>
-            <option value="tinker">Tinker (PHP)</option>
-          </select>
-          <label className="check" title="Agents mogen dit script via MCP zien en uitvoeren">
-            <input
-              type="checkbox"
-              checked={draft.mcpExposed}
-              onChange={(e) => setDraft({ ...draft, mcpExposed: e.target.checked })}
-            />{' '}
-            MCP
-          </label>
-          <button onClick={save} disabled={!dirty}>
+          <Segmented
+            value={draft.kind}
+            onChange={(kind) => setDraft({ ...draft, kind })}
+            options={[
+              { value: 'shell', label: 'Shell', icon: <SquareTerminal /> },
+              { value: 'tinker', label: 'Tinker', icon: <Code2 /> }
+            ]}
+          />
+          <Switch
+            checked={draft.mcpExposed}
+            onChange={(mcpExposed) => setDraft({ ...draft, mcpExposed })}
+            label="Beschikbaar voor agents"
+            title="Agents mogen dit script via MCP zien en uitvoeren (volgens de rechten van het doel)"
+          />
+          <span className="spacer" />
+          <button className="btn" disabled={!dirty} onClick={save}>
             Opslaan
           </button>
-          {selectedId && (
-            <button className="danger" onClick={remove}>
-              Verwijderen
-            </button>
-          )}
-        </div>
-        <input
-          className="description"
-          placeholder="Omschrijving (ook zichtbaar voor agents)"
-          value={draft.description ?? ''}
-          onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-        />
-        <div className="editor">
-          <Editor
-            language={draft.kind === 'shell' ? 'shell' : 'tinker'}
-            theme="vonk"
-            value={draft.body}
-            onChange={(v) => setDraft({ ...draft, body: v ?? '' })}
-            options={{ minimap: { enabled: false }, fontSize: 14, scrollBeyondLastLine: false, automaticLayout: true }}
+          <MenuButton
+            items={[
+              {
+                label: 'Dupliceren',
+                icon: <Copy />,
+                disabled: !saved,
+                onSelect: () => void open(null, { ...draft, id: undefined, name: `${draft.name} (kopie)` })
+              },
+              'separator',
+              { label: 'Verwijderen', icon: <Trash2 />, danger: true, disabled: !saved, onSelect: remove }
+            ]}
           />
         </div>
-      </div>
-      <div className="split-right">
-        <div className="panel">
-          <div className="row">
-            <h3 className="grow">Uitvoeren op</h3>
-            <button className="primary" disabled={running || !validTargets.length || !draft.body.trim()} onClick={run}>
-              {running ? 'Bezig…' : `▶ Uitvoeren (${validTargets.length})`}
-            </button>
-          </div>
-          <TargetPicker state={state} value={validTargets} onChange={setTargets} sitesOnly={draft.kind === 'tinker'} />
-          <div className="muted small">
-            {draft.kind === 'shell'
-              ? 'Op een server draait het in de home-map, op een site in de projectmap.'
-              : 'Tinker-scripts draaien binnen de Laravel-app van elke site.'}
-          </div>
-        </div>
-        <div className="results">
-          {shellResults.map((r, i) => (
-            <ExecOutcome key={i} outcome={r} />
-          ))}
-          {tinkerResults.map((r, i) => (
-            <TinkerOutcome key={i} outcome={r} />
-          ))}
-        </div>
-      </div>
+        <Split
+          storageKey="scripts"
+          vertical
+          initial={0.5}
+          first={
+            <div className="editor-host">
+              <Editor
+                language={draft.kind === 'shell' ? 'shell' : 'tinker'}
+                theme={theme === 'dark' ? 'vonk-dark' : 'vonk-light'}
+                value={draft.body}
+                onChange={(v) => setDraft({ ...draft, body: v ?? '' })}
+                options={EDITOR_OPTIONS}
+              />
+            </div>
+          }
+          second={
+            <div className="results-pane">
+              <div className="toolbar sub">
+                <span className="small muted">Uitvoeren op</span>
+                <TargetSelect state={state} value={validTargets} onChange={setTargets} sitesOnly={draft.kind === 'tinker'} />
+                <button className="btn primary" disabled={running || !draft.body.trim()} onClick={run}>
+                  {running ? <span className="spinner" /> : <Play />}
+                  {running ? 'Bezig…' : 'Uitvoeren'}
+                </button>
+                <span className="spacer" />
+                <span className="subtle small">
+                  {draft.kind === 'shell' ? 'Server: home-map · site: projectmap' : 'Draait binnen de Laravel-app'}
+                </span>
+              </div>
+              <div className="results">
+                {!results && !running && (
+                  <Empty icon={<FileCode2 />} title="Nog niet uitgevoerd">
+                    Kies één of meer doelen; het script draait overal tegelijk.
+                  </Empty>
+                )}
+                {shellResults.map((r, i) => (
+                  <ExecResultCard key={i} outcome={r} />
+                ))}
+                {tinkerResults.map((r, i) => (
+                  <TinkerResultCard key={i} outcome={r} />
+                ))}
+              </div>
+            </div>
+          }
+        />
+      </section>
     </div>
   )
 }

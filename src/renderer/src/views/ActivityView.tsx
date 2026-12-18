@@ -1,9 +1,26 @@
-import { useEffect, useState } from 'react'
+import { Bot, History, Search, User } from 'lucide-react'
+import { Fragment, useEffect, useState } from 'react'
 import type { ActivityEntry } from '@shared/types'
+import { CodeBlock, Empty, Segmented } from '../ui'
+
+const STATUS: Record<ActivityEntry['status'], { label: string; tone: string }> = {
+  ok: { label: 'Gelukt', tone: 'ok' },
+  error: { label: 'Fout', tone: 'danger' },
+  denied: { label: 'Geweigerd', tone: 'warn' }
+}
+
+function when(iso: string): string {
+  const d = new Date(iso)
+  const today = new Date().toDateString() === d.toDateString()
+  return today
+    ? d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    : d.toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+}
 
 export function ActivityView() {
   const [entries, setEntries] = useState<ActivityEntry[]>([])
   const [filter, setFilter] = useState<'all' | 'mcp' | 'app'>('all')
+  const [query, setQuery] = useState('')
   const [open, setOpen] = useState<string | null>(null)
 
   useEffect(() => {
@@ -12,37 +29,84 @@ export function ActivityView() {
     return window.vonk.on('state', load)
   }, [])
 
-  const shown = entries.filter((e) => filter === 'all' || e.source === filter)
+  const q = query.toLowerCase()
+  const shown = entries.filter(
+    (e) =>
+      (filter === 'all' || e.source === filter) &&
+      (!q || `${e.action} ${e.targetLabel} ${e.detail} ${e.client ?? ''}`.toLowerCase().includes(q))
+  )
 
   return (
     <div className="page">
-      <div className="toolbar">
-        <h1 className="grow">Activiteit</h1>
-        <div className="tabs">
-          {(['all', 'mcp', 'app'] as const).map((f) => (
-            <button key={f} className={filter === f ? 'active' : ''} onClick={() => setFilter(f)}>
-              {f === 'all' ? 'Alles' : f === 'mcp' ? 'Agents (MCP)' : 'Jij'}
-            </button>
-          ))}
-        </div>
-      </div>
-      {!shown.length && <div className="muted pad">Nog geen activiteit.</div>}
-      <div className="activity">
-        {shown.map((e) => (
-          <div key={e.id} className={`activity-row ${e.status}`} onClick={() => setOpen(open === e.id ? null : e.id)}>
-            <div className="row">
-              <span className="muted small mono">{new Date(e.at).toLocaleString('nl-NL')}</span>
-              <span className={`badge ${e.source}`}>{e.source === 'mcp' ? e.client ?? 'agent' : 'jij'}</span>
-              <strong>{e.action}</strong>
-              <span className="grow">{e.targetLabel}</span>
-              <span className={`badge status-${e.status}`}>
-                {e.status === 'ok' ? 'ok' : e.status === 'denied' ? 'geweigerd' : 'fout'}
-              </span>
-            </div>
-            {e.summary && <div className="muted small">{e.summary}</div>}
-            {open === e.id && <pre className="out">{e.detail}</pre>}
+      <div className="page-inner" style={{ maxWidth: 1200 }}>
+        <div className="page-header">
+          <div className="grow">
+            <h1>Activiteit</h1>
+            <p className="muted small">Alles wat jij en gekoppelde agents hebben uitgevoerd (laatste 500).</p>
           </div>
-        ))}
+          <div className="input-icon" style={{ width: 240 }}>
+            <Search />
+            <input className="input" placeholder="Zoeken in code, doel…" value={query} onChange={(e) => setQuery(e.target.value)} />
+          </div>
+          <Segmented
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: 'all', label: 'Alles' },
+              { value: 'mcp', label: 'Agents', icon: <Bot /> },
+              { value: 'app', label: 'Handmatig', icon: <User /> }
+            ]}
+          />
+        </div>
+        <div className="card">
+          {!shown.length ? (
+            <Empty icon={<History />} title={entries.length ? 'Geen resultaten' : 'Nog geen activiteit'}>
+              {entries.length ? 'Pas de filter of zoekterm aan.' : 'Uitvoeringen verschijnen hier zodra je iets draait.'}
+            </Empty>
+          ) : (
+            <table className="table">
+              <thead>
+                <tr>
+                  <th style={{ width: 130 }}>Tijd</th>
+                  <th style={{ width: 150 }}>Door</th>
+                  <th>Actie</th>
+                  <th>Doel</th>
+                  <th style={{ width: 100 }}>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((e) => (
+                  <Fragment key={e.id}>
+                    <tr className="clickable" onClick={() => setOpen(open === e.id ? null : e.id)}>
+                      <td className="subtle small mono">{when(e.at)}</td>
+                      <td>
+                        <span className="row small">
+                          {e.source === 'mcp' ? <Bot size={14} className="subtle" /> : <User size={14} className="subtle" />}
+                          <span className="ellipsis">{e.source === 'mcp' ? e.client ?? 'agent' : 'Jij'}</span>
+                        </span>
+                      </td>
+                      <td>
+                        <span className="mono small">{e.action}</span>
+                        {e.summary && <div className="subtle tiny ellipsis" style={{ maxWidth: 360 }}>{e.summary}</div>}
+                      </td>
+                      <td className="small">{e.targetLabel}</td>
+                      <td>
+                        <span className={`badge ${STATUS[e.status].tone}`}>{STATUS[e.status].label}</span>
+                      </td>
+                    </tr>
+                    {open === e.id && (
+                      <tr className="activity-detail">
+                        <td colSpan={5}>
+                          <CodeBlock code={e.detail} />
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
       </div>
     </div>
   )

@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
-import { app, BrowserWindow, ipcMain, Notification, safeStorage, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, nativeTheme, Notification, safeStorage, shell } from 'electron'
 import type { ClientChannel } from 'ssh2'
 import type { ServerSecrets, StateSnapshot } from '@shared/api'
 import { LOCAL_SERVER_ID, type ApprovalRequest, type Server, type Settings, type Site, type Snippet, type Target, type TinkerOptions } from '@shared/types'
@@ -147,6 +147,7 @@ function registerIpc(): void {
   ipcMain.handle('settings:update', async (_e, patch: Partial<Settings>) => {
     const before = store.all.settings.mcp
     store.updateSettings(patch)
+    applyTheme()
     const after = store.all.settings.mcp
     if (before.enabled !== after.enabled || before.port !== after.port) await mcp.start()
   })
@@ -207,6 +208,11 @@ function registerIpc(): void {
   ipcMain.on('approval:respond', (_e, id: string, approved: boolean) => pendingApprovals.get(id)?.(approved))
 }
 
+function applyTheme(): void {
+  nativeTheme.themeSource = store.all.settings.theme
+  win?.setBackgroundColor(nativeTheme.shouldUseDarkColors ? '#17191e' : '#f6f7f9')
+}
+
 function createWindow(): void {
   win = new BrowserWindow({
     width: 1400,
@@ -214,7 +220,7 @@ function createWindow(): void {
     minWidth: 960,
     minHeight: 600,
     title: 'Vonk',
-    backgroundColor: '#16181d',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#17191e' : '#f6f7f9',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -238,6 +244,7 @@ function createWindow(): void {
 store.onChange(() => win?.webContents.send('state'))
 
 app.whenReady().then(async () => {
+  nativeTheme.themeSource = store.all.settings.theme
   registerIpc()
   createWindow()
   await mcp.start()

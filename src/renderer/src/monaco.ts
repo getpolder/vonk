@@ -36,16 +36,62 @@ monaco.languages.registerCompletionItemProvider('tinker', {
   }
 })
 
-monaco.editor.defineTheme('vonk', {
+monaco.editor.defineTheme('vonk-dark', {
   base: 'vs-dark',
   inherit: true,
   rules: [
-    { token: 'variable.php', foreground: 'f5a97f' },
-    { token: 'keyword.php', foreground: 'c6a0f6' },
-    { token: 'string.php', foreground: 'a6da95' },
-    { token: 'number.php', foreground: 'eed49f' }
+    { token: 'variable.php', foreground: 'e8a87c' },
+    { token: 'keyword.php', foreground: 'b49cf0' },
+    { token: 'string.php', foreground: '9fcf8a' },
+    { token: 'number.php', foreground: 'e3c27a' },
+    { token: 'comment.php', foreground: '6b7380', fontStyle: 'italic' }
   ],
-  colors: { 'editor.background': '#1b1d23', 'editor.lineHighlightBackground': '#23262e' }
+  colors: {
+    'editor.background': '#1d2026',
+    'editor.lineHighlightBackground': '#24272e',
+    'editorLineNumber.foreground': '#4b515b',
+    'editorLineNumber.activeForeground': '#a1a8b3',
+    'editorGutter.background': '#1d2026',
+    'editorWidget.background': '#24272e',
+    'editorWidget.border': '#3a3f48'
+  }
 })
+
+monaco.editor.defineTheme('vonk-light', {
+  base: 'vs',
+  inherit: true,
+  rules: [
+    { token: 'variable.php', foreground: 'a3480f' },
+    { token: 'keyword.php', foreground: '6c3fc4' },
+    { token: 'string.php', foreground: '2f7a32' },
+    { token: 'number.php', foreground: '9a6700' },
+    { token: 'comment.php', foreground: '8a929f', fontStyle: 'italic' }
+  ],
+  colors: {
+    'editor.background': '#ffffff',
+    'editor.lineHighlightBackground': '#f5f7fa',
+    'editor.lineHighlightBorder': '#00000000',
+    'editorLineNumber.foreground': '#b6bcc6',
+    'editorLineNumber.activeForeground': '#565f6d',
+    'editorWidget.border': '#cdd2da'
+  }
+})
+
+export const EDITOR_OPTIONS = {
+  minimap: { enabled: false },
+  fontSize: 13,
+  lineHeight: 21,
+  fontFamily: "'SF Mono', 'JetBrains Mono', 'Cascadia Code', Menlo, Consolas, monospace",
+  scrollBeyondLastLine: false,
+  tabSize: 4,
+  automaticLayout: true,
+  padding: { top: 12, bottom: 12 },
+  renderLineHighlight: 'line',
+  overviewRulerLanes: 0,
+  hideCursorInOverviewRuler: true,
+  scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10, useShadows: false },
+  guides: { indentation: false },
+  fixedOverflowWidgets: true
+} as const
 
 loader.config({ monaco })

@@ -47,6 +47,7 @@ export function defaultData(): AppData {
     sites: [],
     snippets: DEFAULT_SNIPPETS.map((s) => ({ ...s, id: randomUUID() })),
     settings: {
+      theme: 'system',
       mcp: { enabled: true, port: 7811, token: randomBytes(24).toString('base64url') },
       execTimeoutSec: 120
     }

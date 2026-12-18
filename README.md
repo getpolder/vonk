@@ -12,10 +12,12 @@ Desktop-app (macOS, Windows, Linux) om snel PHP/tinker-code en scripts uit te vo
 - **Scripts**: bibliotheek van shell- en tinker-snippets die je op één of meer servers/sites tegelijk uitvoert.
 - **Activiteitenlog**: alles wat jij en agents uitvoeren, met resultaat.
 - **MCP-server** (Streamable HTTP op `127.0.0.1:7811/mcp`) met rechten per server en site.
+- **Licht en donker thema**: volgt standaard het systeem; wisselen via Instellingen of de knop rechtsonder.
+- **Snel navigeren**: `Cmd/Ctrl+K` opent het zoekvenster (verbinden, tinker op een site, scripts, pagina's), `Ctrl+1…7` springt naar een pagina, `Cmd/Ctrl+S` slaat een script op.
 
 ## MCP
 
-Koppel een agent via de MCP-pagina in de app; daar staan de kant-en-klare configuraties met je token. Voor Claude Code:
+Koppel een agent via de pagina **Agents** in de app; daar staan de kant-en-klare configuraties met je token. Voor Claude Code:
 
 ```bash
 claude mcp add --transport http vonk http://127.0.0.1:7811/mcp --header "Authorization: Bearer <token>"
@@ -84,7 +86,7 @@ src/main/            Electron main-proces
   laravel/runner.php het PHP-script dat tinker-code uitvoert
   mcp/server.ts      MCP-server, tools en toegangscontrole
 src/preload/         veilige brug naar de renderer (contextIsolation, sandbox)
-src/renderer/        React-UI (Monaco, xterm.js)
+src/renderer/        React-UI (Monaco, xterm.js); views/ per pagina, ui.tsx met gedeelde bouwstenen, styles.css met thema-tokens
 src/shared/          gedeelde types
 tests/               vitest (unit + integratie)
 ```

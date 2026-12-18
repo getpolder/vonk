@@ -42,7 +42,31 @@ export function ExecResultCard({ outcome }: { outcome: RunOutcome<ExecResult> })
 
 type Tab = 'dump' | 'json' | 'output' | 'queries'
 
-export function TinkerResultCard({ outcome }: { outcome: RunOutcome<TinkerResult> }) {
+interface Block {
+  line: number | null
+  text: string
+  type: string | null
+}
+
+/** Losse dumps en de returnwaarde, in volgorde van uitvoering. */
+export function tinkerBlocks(r: TinkerResult, lineOffset = 0): Block[] {
+  const at = (l: number | null | undefined) => (l ? l + lineOffset : null)
+  const blocks: Block[] = (r.dumps ?? []).map((d) => ({ line: at(d.line), text: d.dump, type: d.type }))
+  const hasDumps = blocks.length > 0
+  const showReturn = !r.returnIsDump && !r.exited && r.dump !== null && !(hasDumps && r.type === 'null')
+  if (showReturn) blocks.push({ line: at(r.resultLine), text: r.dump ?? '', type: r.type })
+  return blocks
+}
+
+export function TinkerResultCard({
+  outcome,
+  lineOffset = 0,
+  onLine
+}: {
+  outcome: RunOutcome<TinkerResult>
+  lineOffset?: number
+  onLine?: (line: number) => void
+}) {
   const r = outcome.result
   const [tab, setTab] = useState<Tab>('dump')
   const ok = !!(outcome.ok && r?.ok)
@@ -57,13 +81,15 @@ export function TinkerResultCard({ outcome }: { outcome: RunOutcome<TinkerResult
       ].filter(Boolean) as [Tab, string][])
     : []
   const active = tabs.some(([t]) => t === tab) ? tab : 'dump'
+  const blocks = r ? tinkerBlocks(r, lineOffset) : []
+  const showLines = blocks.length > 1 || (r?.dumps?.length ?? 0) > 0
   const copyText =
     !r ? outcome.error ?? ''
     : r.error ? `${r.error.class}: ${r.error.message}`
     : active === 'json' ? JSON.stringify(r.json, null, 2)
     : active === 'output' ? r.output
     : active === 'queries' ? r.queries.map((q) => q.sql).join(';\n')
-    : r.dump ?? ''
+    : blocks.map((b) => b.text).join('\n\n')
 
   return (
     <div className="result">
@@ -71,6 +97,7 @@ export function TinkerResultCard({ outcome }: { outcome: RunOutcome<TinkerResult
         {r && (
           <>
             {r.type && <code title={r.type}>{r.type.split('\\').pop()}</code>}
+            {r.exited && <span title="Gestopt met dd() of exit">dd()</span>}
             {r.rolledBack && <span className="badge warn">teruggedraaid</span>}
             <span>{ms(r.durationMs)}</span>
             {r.memoryPeakMb > 0 && <span>{r.memoryPeakMb} MB</span>}
@@ -111,7 +138,25 @@ export function TinkerResultCard({ outcome }: { outcome: RunOutcome<TinkerResult
           ))}
         </div>
       )}
-      {r && !r.error && active === 'dump' && <pre className="output selectable">{r.dump}</pre>}
+      {r && !r.error && active === 'dump' && (
+        <div className="out-blocks">
+          {blocks.map((b, i) => (
+            <div key={i} className="out-block">
+              {showLines && b.line && (
+                <button
+                  className="line-ref"
+                  title={onLine ? 'Naar deze regel in de editor' : undefined}
+                  disabled={!onLine}
+                  onClick={() => b.line && onLine?.(b.line)}
+                >
+                  regel {b.line}
+                </button>
+              )}
+              <pre className="output selectable">{b.text}</pre>
+            </div>
+          ))}
+        </div>
+      )}
       {r && !r.error && active === 'json' && <pre className="output selectable">{JSON.stringify(r.json, null, 2)}</pre>}
       {r && (active === 'output' || (r.error && r.output)) && <pre className="output selectable">{r.output}</pre>}
       {r && !r.error && active === 'queries' && (

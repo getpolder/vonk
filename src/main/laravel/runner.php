@@ -10,6 +10,10 @@ $__vonkStart = microtime(true);
 $__vonkDone = false;
 $__vonkQueries = [];
 $__vonkRolledBack = false;
+$__vonkDumps = [];       // dump()-aanroepen, elk met regelnummer in de editor
+$__vonkResultLine = null; // regel van de laatste expressie (de returnwaarde)
+$__vonkLineOffset = 0;    // regels die vóór de code zijn weggehaald (<?php)
+$__vonkEnv = null;
 
 function __vonk_emit(array $data): void
 {
@@ -27,9 +31,12 @@ function __vonk_emit(array $data): void
 
 function __vonk_base(array $extra = []): array
 {
-    global $__vonkStart, $__vonkQueries, $__vonkRolledBack;
+    global $__vonkStart, $__vonkQueries, $__vonkRolledBack, $__vonkDumps, $__vonkResultLine, $__vonkEnv;
 
     return array_merge([
+        'dumps' => $__vonkDumps,
+        'resultLine' => $__vonkResultLine,
+        'env' => $__vonkEnv,
         'ok' => true,
         'output' => '',
         'dump' => null,
@@ -67,6 +74,9 @@ register_shutdown_function(function () {
                 'trace' => '',
             ],
         ]));
+    } elseif (!empty($GLOBALS['__vonkDumps'])) {
+        // dd(): de dumps zijn het resultaat, geen fout.
+        __vonk_emit(__vonk_base(['exited' => true]));
     } else {
         __vonk_emit(__vonk_base(['ok' => false, 'error' => [
             'class' => 'Exit', 'message' => 'Script beëindigd met exit/die', 'file' => '', 'line' => 0, 'trace' => '',
@@ -80,7 +90,11 @@ register_shutdown_function(function () {
  */
 function __vonk_prepare_code(string $code): string
 {
-    $code = preg_replace('/^\s*<\?php\b/', '', $code);
+    global $__vonkLineOffset, $__vonkResultLine;
+    if (preg_match('/^\s*<\?php\b/', $code, $m)) {
+        $__vonkLineOffset = substr_count($m[0], "\n");
+        $code = substr($code, strlen($m[0]));
+    }
     $code = rtrim($code);
     if ($code === '') {
         return 'return null;';
@@ -198,7 +212,13 @@ function __vonk_prepare_code(string $code): string
         return $code . ";\nreturn null;";
     }
 
-    return $head . "\nreturn " . $last . ';';
+    // Houd regelnummers gelijk aan de editor: de return komt op de regel waar de expressie begint.
+    $lastStart = $lastBoundary + (strlen(substr($code, $lastBoundary, $trimmedEnd - $lastBoundary)) - strlen(ltrim(substr($code, $lastBoundary, $trimmedEnd - $lastBoundary))));
+    $startLine = substr_count(substr($code, 0, $lastStart), "\n") + 1;
+    $exprLine = $startLine + (is_array($first) ? $first[2] - 1 : 0);
+    $__vonkResultLine = $exprLine + $__vonkLineOffset;
+    $pad = max(0, $startLine - 1 - substr_count($head, "\n"));
+    return $head . ($pad > 0 ? str_repeat("\n", $pad) : ' ') . 'return ' . $last . ';';
 }
 
 function __vonk_dump($value): string
@@ -254,6 +274,24 @@ try {
     require $__vonkBase . '/vendor/autoload.php';
     $app = require_once $__vonkBase . '/bootstrap/app.php';
     $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+    $__vonkEnv = ['php' => PHP_VERSION, 'laravel' => method_exists($app, 'version') ? $app->version() : null];
+
+    // dump() en dd() los opvangen, met de regel in de editor waar ze vandaan komen.
+    if (class_exists(\Symfony\Component\VarDumper\VarDumper::class)) {
+        \Symfony\Component\VarDumper\VarDumper::setHandler(function ($var) use (&$__vonkDumps, &$__vonkLineOffset) {
+            if (count($__vonkDumps) >= 100) {
+                return;
+            }
+            $line = null;
+            foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS) as $frame) {
+                if (isset($frame['file']) && str_contains($frame['file'], "eval()'d code")) {
+                    $line = $frame['line'] + $__vonkLineOffset;
+                    break;
+                }
+            }
+            $__vonkDumps[] = ['line' => $line, 'dump' => __vonk_dump($var), 'type' => __vonk_type($var)];
+        });
+    }
 
     // Korte klassenamen (User i.p.v. App\Models\User), zoals tinker dat doet.
     spl_autoload_register(function ($class) use ($__vonkBase) {
@@ -312,8 +350,12 @@ try {
         }
     }
 
+    $__vonkResultDump = __vonk_dump($__vonkResult);
+    $__vonkLastDump = end($__vonkDumps);
     __vonk_emit(__vonk_base([
-        'dump' => __vonk_dump($__vonkResult),
+        // `dump($x);` als laatste regel geeft $x terug: dan niet dubbel tonen.
+        'returnIsDump' => $__vonkLastDump !== false && $__vonkLastDump['line'] === $__vonkResultLine && $__vonkLastDump['dump'] === $__vonkResultDump,
+        'dump' => $__vonkResultDump,
         'json' => __vonk_json($__vonkResult),
         'type' => __vonk_type($__vonkResult),
     ]));

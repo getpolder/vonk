@@ -308,6 +308,9 @@ select.input { padding-right: 26px; appearance: none; background-image: url("dat
 .statusbar button { all: unset; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 0 4px; border-radius: 4px; height: 20px; }
 .statusbar button:hover { background: var(--surface-3); color: var(--text); }
 .statusbar svg { width: 12px; height: 12px; }
+.status-ctx { display: inline-flex; gap: 10px; padding-left: 14px; border-left: 1px solid var(--border); }
+.status-ctx > span { color: var(--text-3); }
+.status-ctx { color: var(--text-2); }
 
 /* pagina's */
 .page { flex: 1; overflow: auto; min-height: 0; }
@@ -486,6 +489,19 @@ details.disclosure > .disclosure-body { margin-top: 12px; }
 .result-tabs button.active { color: var(--text); border-bottom-color: var(--text-2); }
 .output { padding: 10px 14px 14px; white-space: pre-wrap; word-break: break-word; max-height: 520px; overflow: auto; line-height: 1.55; }
 .output.error { color: var(--danger); }
+.out-block { position: relative; }
+.out-block + .out-block { border-top: 1px dashed var(--border); }
+.out-block .line-ref {
+  position: absolute; top: 8px; right: 10px; z-index: 1; font: inherit; font-size: 11px; color: var(--text-3);
+  background: var(--surface); border: none; border-radius: 4px; padding: 1px 5px; cursor: pointer;
+}
+.out-block .line-ref:hover:not(:disabled) { color: var(--text); background: var(--surface-3); }
+.out-block .line-ref:disabled { cursor: default; }
+/* markering in de editor voor regels met output */
+.vonk-line-out { margin-left: 4px; }
+.vonk-line-out::before { content: ''; display: block; width: 5px; height: 5px; margin-top: 8px; border-radius: 50%; background: var(--text-3); }
+.vonk-line-ret::before { background: var(--ok); }
+.vonk-line-err::before { background: var(--danger); }
 .output.empty { color: var(--text-3); font-family: var(--font); font-style: italic; }
 .error-box { padding: 8px 14px 14px; display: flex; flex-direction: column; gap: 6px; }
 .error-box .title { color: var(--danger); font-weight: 600; }

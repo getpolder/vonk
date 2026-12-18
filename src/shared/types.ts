@@ -101,6 +101,12 @@ export interface TinkerQuery {
   connection: string
 }
 
+export interface TinkerDump {
+  line: number | null
+  dump: string
+  type: string
+}
+
 export interface TinkerResult {
   ok: boolean
   /** Alles wat met echo/print/dump is uitgevoerd. */
@@ -115,6 +121,15 @@ export interface TinkerResult {
   durationMs: number
   memoryPeakMb: number
   rolledBack: boolean
+  /** Losse dump()-aanroepen, met de regel in de editor. */
+  dumps?: TinkerDump[]
+  /** Regel van de laatste expressie (de returnwaarde). */
+  resultLine?: number | null
+  /** De returnwaarde is dezelfde als de laatste dump (bv. `dump($x);` als laatste regel). */
+  returnIsDump?: boolean
+  /** Script stopte met dd()/exit nadat er gedumpt was. */
+  exited?: boolean
+  env?: { php: string; laravel: string | null } | null
   /** Ruwe output wanneer het resultaat niet geparsed kon worden. */
   raw?: { stdout: string; stderr: string; exitCode: number | null }
 }

@@ -4,7 +4,7 @@ Desktop-app (macOS, Windows, Linux) om snel PHP/tinker-code en scripts uit te vo
 
 ## Functies
 
-- **Tinker-editor**: Monaco-editor met PHP-highlighting. `Cmd/Ctrl+Enter` voert uit (of alleen de selectie). De laatste expressie wordt teruggegeven, zoals bij tinker. Korte modelnamen (`User::count()`) werken. Resultaat als dump, JSON, output en uitgevoerde queries.
+- **Tinker-editor**: Monaco-editor met PHP-highlighting. `Cmd/Ctrl+Enter` voert uit (of alleen de selectie). De laatste expressie wordt teruggegeven, zoals bij tinker. Korte modelnamen (`User::count()`) werken. Elke `dump()` verschijnt als los blok met het regelnummer (klik om naar die regel te gaan), `dd()` stopt netjes, en regels met output krijgen een markering in de editor. Daarnaast JSON, output en uitgevoerde queries; resultaten naast of onder de editor; Laravel- en PHP-versie van de laatste uitvoering in de statusbalk.
   - **Rollback**: draai alles in een databasetransactie die na afloop wordt teruggedraaid.
   - **Meerdere sites tegelijk**: dezelfde code op bv. alle productiesites.
 - **Servers & sites**: SSH-verbindingen opslaan (agent, private key of wachtwoord), importeren uit `~/.ssh/config`, jump hosts, en per server meerdere Laravel-projecten.

@@ -38,6 +38,7 @@ export function summarizeTinker(r: TinkerResult) {
     result: jsonText && jsonText.length < 40_000 ? r.json : undefined,
     dump: !jsonText || jsonText.length >= 40_000 ? r.dump && clip(r.dump, 40_000) : undefined,
     output: r.output ? clip(r.output, 10_000) : undefined,
+    dumps: r.dumps?.length ? r.dumps.slice(0, 30).map((d) => ({ line: d.line, dump: clip(d.dump, 8_000) })) : undefined,
     error: r.error ? { ...r.error, trace: r.error.trace.split('\n').slice(0, 15).join('\n') } : undefined,
     queries: r.queries.length ? r.queries.slice(0, 50) : undefined,
     durationMs: r.durationMs,

@@ -1,6 +1,16 @@
 import Editor, { type OnMount } from '@monaco-editor/react'
-import { AlertTriangle, BookmarkPlus, Eraser, Play, ShieldCheck, Terminal as TerminalIcon, Zap } from 'lucide-react'
-import { useRef, useState } from 'react'
+import {
+  AlertTriangle,
+  BookmarkPlus,
+  Eraser,
+  PanelBottom,
+  PanelRight,
+  Play,
+  ShieldCheck,
+  Terminal as TerminalIcon,
+  Zap
+} from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import type { StateSnapshot } from '@shared/api'
 import type { RunOutcome, Target, TinkerResult } from '@shared/types'
 import { TargetSelect } from '../components/TargetSelect'
@@ -15,12 +25,23 @@ const STARTER = `// ${MOD}+Enter voert uit; met een selectie alleen dat deel.
 User::query()->latest()->limit(5)->get(['id', 'name', 'email']);
 `
 
+export interface TinkerContext {
+  label: string
+  laravel: string | null
+  php: string
+}
+
+type Ed = Parameters<OnMount>[0]
+type Mon = Parameters<OnMount>[1]
+
 export function TinkerView(props: {
   state: StateSnapshot
   targets: Target[]
   onTargets: (t: Target[]) => void
   onSaveSnippet: (body: string) => void
   onGoServers: () => void
+  /** Context van de laatste uitvoering voor de statusbalk. */
+  onContext?: (ctx: TinkerContext | null) => void
 }) {
   const { state } = props
   const { theme } = useTheme()
@@ -30,15 +51,17 @@ export function TinkerView(props: {
   const [queries, setQueries] = usePersistent('tinker:queries', true)
   const [running, setRunning] = useState(false)
   const [results, setResults] = useState<RunOutcome<TinkerResult>[]>([])
-  const [lastRun, setLastRun] = useState<{ at: Date; partial: boolean } | null>(null)
-  const runRef = useRef<(selection?: string) => void>(() => {})
+  const [lastRun, setLastRun] = useState<{ at: Date; partial: boolean; lineOffset: number } | null>(null)
+  const [layout, setLayout] = usePersistent<'right' | 'bottom'>('tinker:layout', 'right')
+  const runRef = useRef<(selection?: string, startLine?: number) => void>(() => {})
+  const editorRef = useRef<{ editor: Ed; monaco: Mon; marks: ReturnType<Ed['createDecorationsCollection']> } | null>(null)
 
   const targets = props.targets.filter((t) => t.siteId && state.data.sites.some((s) => s.id === t.siteId))
   const prodSites = targets
     .map((t) => state.data.sites.find((s) => s.id === t.siteId)!)
     .filter((s) => s.environment === 'production')
 
-  const run = async (selection?: string) => {
+  const run = async (selection?: string, startLine = 1) => {
     if (running) return
     if (!targets.length) return feedback.toast('Kies eerst een site om op uit te voeren.', 'info')
     const body = selection?.trim() ? selection : code
@@ -53,21 +76,71 @@ export function TinkerView(props: {
     }
     setRunning(true)
     try {
-      setResults(await window.vonk.runTinker(targets, body, { rollback, collectQueries: queries }))
-      setLastRun({ at: new Date(), partial: !!selection?.trim() })
+      const partial = !!selection?.trim()
+      const outcomes = await window.vonk.runTinker(targets, body, { rollback, collectQueries: queries })
+      setResults(outcomes)
+      setLastRun({ at: new Date(), partial, lineOffset: partial ? startLine - 1 : 0 })
+      markLines(outcomes, partial ? startLine - 1 : 0)
+      const withEnv = outcomes.find((o) => o.result?.env)
+      props.onContext?.(
+        withEnv?.result?.env
+          ? {
+              label: outcomes.length > 1 ? `${outcomes.length} sites` : withEnv.label,
+              laravel: withEnv.result.env.laravel,
+              php: withEnv.result.env.php
+            }
+          : null
+      )
     } catch (e) {
       feedback.toast((e as Error).message, 'error')
     } finally {
       setRunning(false)
     }
   }
-  runRef.current = (selection) => void run(selection)
+  runRef.current = (selection, startLine) => void run(selection, startLine)
+
+  /** Bolletjes in de editor bij regels die output gaven (zoals dumps en de returnwaarde). */
+  const markLines = (outcomes: RunOutcome<TinkerResult>[], offset: number) => {
+    const ref = editorRef.current
+    if (!ref) return
+    const lines = new Map<number, string>()
+    for (const o of outcomes) {
+      const r = o.result
+      if (!r) continue
+      for (const d of r.dumps ?? []) if (d.line) lines.set(d.line + offset, lines.get(d.line + offset) ?? 'vonk-line-out')
+      if (r.resultLine && !r.returnIsDump && !r.exited && !r.error) lines.set(r.resultLine + offset, 'vonk-line-out vonk-line-ret')
+      if (r.error?.line && r.error.file.includes("eval()'d code")) lines.set(r.error.line + offset, 'vonk-line-out vonk-line-err')
+    }
+    const max = ref.editor.getModel()?.getLineCount() ?? 0
+    ref.marks.set(
+      [...lines]
+        .filter(([l]) => l >= 1 && l <= max)
+        .map(([line, cls]) => ({
+          range: new ref.monaco.Range(line, 1, line, 1),
+          options: { linesDecorationsClassName: cls }
+        }))
+    )
+  }
+
+  const goToLine = (line: number) => {
+    const ed = editorRef.current?.editor
+    const model = ed?.getModel()
+    if (!ed || !model || line > model.getLineCount()) return
+    ed.revealLineInCenterIfOutsideViewport(line)
+    ed.setPosition({ lineNumber: line, column: model.getLineMaxColumn(line) })
+    ed.focus()
+  }
+
+  useEffect(() => () => props.onContext?.(null), []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const onMount: OnMount = (editor, monaco) => {
+    const marks = editor.createDecorationsCollection()
+    editorRef.current = { editor, monaco, marks }
+    editor.onDidChangeModelContent(() => marks.clear())
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
       const sel = editor.getSelection()
       const text = sel && !sel.isEmpty() ? editor.getModel()?.getValueInRange(sel) : undefined
-      runRef.current(text || undefined)
+      runRef.current(text || undefined, sel && !sel.isEmpty() ? sel.startLineNumber : 1)
     })
     editor.focus()
   }
@@ -109,6 +182,7 @@ export function TinkerView(props: {
       )}
       <Split
         storageKey="tinker"
+        vertical={layout === 'bottom'}
         initial={0.55}
         first={
           <div className="editor-host">
@@ -134,10 +208,20 @@ export function TinkerView(props: {
               )}
               <span className="spacer" />
               {results.length > 0 && (
-                <button className="btn sm ghost" onClick={() => (setResults([]), setLastRun(null))}>
+                <button
+                  className="btn sm ghost"
+                  onClick={() => (setResults([]), setLastRun(null), editorRef.current?.marks.clear())}
+                >
                   Wissen
                 </button>
               )}
+              <button
+                className="btn sm ghost icon"
+                title={layout === 'right' ? 'Resultaten onder de editor' : 'Resultaten naast de editor'}
+                onClick={() => setLayout(layout === 'right' ? 'bottom' : 'right')}
+              >
+                {layout === 'right' ? <PanelBottom /> : <PanelRight />}
+              </button>
             </div>
             <div className="results">
               {running && !results.length && (
@@ -165,7 +249,12 @@ export function TinkerView(props: {
                   </Empty>
                 ))}
               {results.map((r, i) => (
-                <TinkerResultCard key={`${lastRun?.at.getTime()}-${i}`} outcome={r} />
+                <TinkerResultCard
+                  key={`${lastRun?.at.getTime()}-${i}`}
+                  outcome={r}
+                  lineOffset={lastRun?.lineOffset ?? 0}
+                  onLine={goToLine}
+                />
               ))}
             </div>
           </div>

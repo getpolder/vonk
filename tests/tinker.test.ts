@@ -9,6 +9,34 @@ const run = (code: string, opts = {}) => env.executor.tinker(target, code, opts)
 afterAll(() => env.pool.closeAll())
 
 describe.skipIf(!LARAVEL_PATH)('tinker runner (echte Laravel-app)', () => {
+  it('vangt dump()-aanroepen los op, met regelnummers', async () => {
+    const r = await run("<?php\n$a = [1, 2];\ndump($a);\n\n// commentaar\ndump('x');\n\n  count($a)")
+    expect(r.error).toBeNull()
+    expect(r.dumps?.map((d) => d.line)).toEqual([3, 6])
+    expect(r.dumps?.[1].dump).toContain('"x"')
+    expect(r.resultLine).toBe(8)
+    expect(r.json).toBe(2)
+    expect(r.returnIsDump).toBe(false)
+    expect(r.env?.php).toMatch(/^\d+\.\d+/)
+    expect(r.env?.laravel).toMatch(/^\d+\./)
+  })
+
+  it('toont dump() als laatste regel niet dubbel en behandelt dd() als resultaat', async () => {
+    const a = await run("$x = 5;\ndump($x);")
+    expect(a.returnIsDump).toBe(true)
+    const b = await run("dump(1);\ndd(2);\n'nooit'")
+    expect(b.ok).toBe(true)
+    expect(b.error).toBeNull()
+    expect(b.exited).toBe(true)
+    expect(b.dumps?.map((d) => d.line)).toEqual([1, 2])
+  })
+
+  it('geeft de juiste regel bij fouten in de laatste expressie', async () => {
+    const r = await run("$a = 1;\n\n\nthrow_if(true, new RuntimeException('boem'))")
+    expect(r.error?.message).toBe('boem')
+    expect(r.error?.line).toBe(4)
+  })
+
   it('geeft de laatste expressie terug', async () => {
     const r = await run('$a = 20;\n$a + 22')
     expect(r.error).toBeNull()

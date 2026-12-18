@@ -29,7 +29,7 @@ import { ScriptsView, type ScriptsRequest, type SnippetDraft } from './views/Scr
 import { ServersView } from './views/ServersView'
 import { SettingsView } from './views/SettingsView'
 import { TerminalView, type TerminalTab } from './views/TerminalView'
-import { TinkerView } from './views/TinkerView'
+import { TinkerView, type TinkerContext } from './views/TinkerView'
 
 type View = 'tinker' | 'scripts' | 'terminal' | 'servers' | 'agents' | 'activity' | 'settings'
 
@@ -66,6 +66,7 @@ function Shell({ state }: { state: StateSnapshot }) {
   const [scriptsRequest, setScriptsRequest] = useState<ScriptsRequest | null>(null)
   const [serverFocus, setServerFocus] = useState<{ id: string; nonce: number } | null>(null)
   const [palette, setPalette] = useState(false)
+  const [tinkerCtx, setTinkerCtx] = useState<TinkerContext | null>(null)
   const [collapsed, setCollapsed] = usePersistent<boolean>('sidebar:collapsed', false)
   const toggleSidebar = () => setCollapsed((c) => !c)
 
@@ -248,6 +249,7 @@ function Shell({ state }: { state: StateSnapshot }) {
             onTargets={setTinkerTargets}
             onSaveSnippet={(body) => openScript({ draft: { name: '', kind: 'tinker', body, description: '', mcpExposed: false } as SnippetDraft })}
             onGoServers={() => setView('servers')}
+            onContext={setTinkerCtx}
           />
         )}
         {view === 'scripts' && <ScriptsView state={state} request={scriptsRequest} />}
@@ -278,6 +280,13 @@ function Shell({ state }: { state: StateSnapshot }) {
           {state.data.servers.length} server{state.data.servers.length === 1 ? '' : 's'} · {state.data.sites.length} site
           {state.data.sites.length === 1 ? '' : 's'}
         </span>
+        {view === 'tinker' && tinkerCtx && (
+          <span className="status-ctx" title="Van de laatste uitvoering">
+            {tinkerCtx.label}
+            {tinkerCtx.laravel && <span>Laravel {tinkerCtx.laravel}</span>}
+            <span>PHP {tinkerCtx.php}</span>
+          </span>
+        )}
         <span className="spacer" />
         <button onClick={cycleTheme} title="Thema wisselen">
           {THEME_ICON[preference]} {THEME_LABEL[preference]}

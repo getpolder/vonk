@@ -30,6 +30,7 @@
   --brand: #e2702b;
   --control-on: #3a414c;
   --control-on-fg: #ffffff;
+  --control-on-hover: #262b33;
   --code-bg: #f7f8fa;
   --shadow-sm: none;
   --shadow-md: 0 4px 12px rgba(16, 24, 40, 0.08), 0 1px 3px rgba(16, 24, 40, 0.06);
@@ -70,6 +71,7 @@
   --brand: #ee8240;
   --control-on: #cfd3d9;
   --control-on-fg: #17191e;
+  --control-on-hover: #e6e9ed;
   --code-bg: #191b20;
   --shadow-sm: none;
   --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.35);
@@ -151,8 +153,8 @@ a { color: var(--accent); }
 .btn:focus-visible { outline: none; box-shadow: var(--focus); }
 .btn:disabled { opacity: 0.5; cursor: default; }
 .btn svg { width: 15px; height: 15px; flex-shrink: 0; }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-.btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn.primary { background: var(--control-on); border-color: var(--control-on); color: var(--control-on-fg); }
+.btn.primary:hover:not(:disabled) { background: var(--control-on-hover); border-color: var(--control-on-hover); }
 .btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 .btn.danger:hover:not(:disabled) { background: var(--danger-hover); border-color: var(--danger-hover); }
 .btn.danger-outline { color: var(--danger); }
@@ -162,7 +164,7 @@ a { color: var(--accent); }
 .btn.icon { width: var(--control-h); padding: 0; }
 .btn.icon.sm { width: 26px; }
 .btn .kbd { margin-left: 2px; }
-.btn.primary .kbd { background: rgba(255, 255, 255, 0.18); color: inherit; border-color: transparent; }
+.btn.primary .kbd { background: color-mix(in srgb, currentColor 18%, transparent); color: inherit; border-color: transparent; }
 
 .kbd {
   display: inline-flex; align-items: center; font-family: var(--font); font-size: 10.5px; font-weight: 500;
@@ -495,7 +497,7 @@ details.disclosure > .disclosure-body { margin-top: 12px; }
 .query-row code { white-space: pre-wrap; word-break: break-word; }
 .query-row .bindings { grid-column: 1; color: var(--text-3); font-size: 11.5px; }
 .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border-strong); border-top-color: var(--accent); animation: spin 0.7s linear infinite; flex-shrink: 0; }
-.btn.primary .spinner { border-color: rgba(255, 255, 255, 0.35); border-top-color: #fff; }
+.btn.primary .spinner { border-color: color-mix(in srgb, currentColor 35%, transparent); border-top-color: currentColor; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ==========================================================================

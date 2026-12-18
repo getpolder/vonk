@@ -70,6 +70,56 @@ describe.skipIf(!PORT)('SSH', () => {
     expect(log.exitCode === 0 || log.stderr.includes('Geen logbestanden')).toBe(true)
   })
 
+  it.skipIf(!LARAVEL_PATH)('streamt artisan via SSH en breekt het proces echt af', async () => {
+    const { mkdirSync, rmSync, writeFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const { execSync } = await import('node:child_process')
+    const file = join(LARAVEL_PATH, 'app', 'Console', 'Commands', 'VonkSshSleep.php')
+    mkdirSync(join(LARAVEL_PATH, 'app', 'Console', 'Commands'), { recursive: true })
+    writeFileSync(
+      file,
+      `<?php
+namespace App\\Console\\Commands;
+use Illuminate\\Console\\Command;
+class VonkSshSleep extends Command {
+    protected $signature = 'vonk:ssh-sleep';
+    public function handle() { $this->info('gestart'); sleep(30); }
+}
+`
+    )
+    try {
+      const site = env.store.saveSite({
+        serverId: server.id,
+        name: 'remote-artisan',
+        path: LARAVEL_PATH,
+        phpBinary: 'php',
+        environment: 'staging',
+        mcpAccess: 'full'
+      })
+      const ctrl = new AbortController()
+      let out = ''
+      const started = Date.now()
+      const r = await env.executor.artisan({ serverId: server.id, siteId: site.id }, 'vonk:ssh-sleep', {
+        ansi: true,
+        columns: 100,
+        signal: ctrl.signal,
+        onData: (c) => {
+          out += c
+          if (out.includes('gestart')) ctrl.abort()
+        }
+      })
+      expect(out).toContain('\x1b[32mgestart')
+      expect(r.exitCode).toBeNull()
+      expect(Date.now() - started).toBeLessThan(10_000)
+      await new Promise((res) => setTimeout(res, 500))
+      // Het PHP-proces op de server moet weg zijn, niet alleen het kanaal.
+      const left = execSync('pgrep -f "[a]rtisan vonk:ssh-sleep" || true').toString().trim()
+      expect(left).toBe('')
+    } finally {
+      rmSync(file, { force: true })
+    }
+  }, 20_000)
+
   it.skipIf(!LARAVEL_PATH)('leest en volgt logs via SSH', async () => {
     const { appendFileSync, mkdirSync, rmSync, writeFileSync } = await import('node:fs')
     const { join } = await import('node:path')

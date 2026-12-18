@@ -57,6 +57,7 @@ const mcp = new McpHost(store, executor, requestApproval, (status) => win?.webCo
 
 // --- Terminal-sessies ----------------------------------------------------------
 const terminals = new Map<string, ClientChannel>()
+const artisanRuns = new Map<string, AbortController>()
 
 function sshCommandFor(server: Server): string {
   const parts = ['ssh']
@@ -189,6 +190,48 @@ function registerIpc(): void {
   ipcMain.handle('site:introspect', (_e, target: Target) => executor.introspect(target))
   ipcMain.handle('logs:files', (_e, target: Target) => executor.logFiles(target))
   ipcMain.handle('logs:read', (_e, target: Target, file: string, offset: number) => executor.readLog(target, file, offset))
+
+  ipcMain.handle('artisan:list', (_e, target: Target) => executor.artisanList(target))
+  ipcMain.handle('artisan:run', async (_e, runId: string, target: Target, args: string, columns: number) => {
+    const ctrl = new AbortController()
+    artisanRuns.set(runId, ctrl)
+    let label = target.siteId ?? target.serverId
+    try {
+      label = executor.resolve(target).label
+      // Uitvoer in kleine stukjes doorsturen; bundelen per tick houdt IPC licht bij veel output.
+      let pending = ''
+      let flush: ReturnType<typeof setTimeout> | null = null
+      const result = await executor.artisan(target, args, {
+        ansi: true,
+        columns: Math.max(60, Math.min(columns || 120, 300)),
+        signal: ctrl.signal,
+        onData: (chunk) => {
+          pending += chunk
+          flush ??= setTimeout(() => {
+            win?.webContents.send('artisan-data', { runId, data: pending })
+            pending = ''
+            flush = null
+          }, 30)
+        }
+      })
+      if (flush) clearTimeout(flush)
+      if (pending) win?.webContents.send('artisan-data', { runId, data: pending })
+      store.addActivity({
+        source: 'app',
+        action: 'artisan',
+        targetLabel: label,
+        detail: `php artisan ${args}`,
+        status: result.exitCode === 0 ? 'ok' : 'error'
+      })
+      return result
+    } catch (e) {
+      store.addActivity({ source: 'app', action: 'artisan', targetLabel: label, detail: `php artisan ${args}`, status: 'error', summary: (e as Error).message })
+      throw e
+    } finally {
+      artisanRuns.delete(runId)
+    }
+  })
+  ipcMain.on('artisan:cancel', (_e, runId: string) => artisanRuns.get(runId)?.abort())
 
   ipcMain.handle('term:open', async (_e, serverId: string, cols: number, rows: number) => {
     const stream = await pool.shell(serverId, { term: 'xterm-256color', cols, rows })

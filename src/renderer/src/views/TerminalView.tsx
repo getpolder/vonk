@@ -12,7 +12,7 @@ export interface TerminalTab {
   title: string
 }
 
-const THEMES: Record<EffectiveTheme, ITheme> = {
+export const TERMINAL_THEMES: Record<EffectiveTheme, ITheme> = {
   dark: {
     background: '#18181b',
     foreground: '#e4e4e7',
@@ -47,7 +47,7 @@ export function TerminalPane({ tab, active, onStatus }: { tab: TerminalTab; acti
       lineHeight: 1.2,
       cursorBlink: true,
       scrollback: 5000,
-      theme: THEMES[document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light']
+      theme: TERMINAL_THEMES[document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light']
     })
     const fit = new FitAddon()
     fitRef.current = fit
@@ -96,7 +96,7 @@ export function TerminalPane({ tab, active, onStatus }: { tab: TerminalTab; acti
   }, [tab.serverId, tab.title])
 
   useEffect(() => {
-    if (termRef.current) termRef.current.options.theme = THEMES[theme]
+    if (termRef.current) termRef.current.options.theme = TERMINAL_THEMES[theme]
   }, [theme])
 
   useEffect(() => {

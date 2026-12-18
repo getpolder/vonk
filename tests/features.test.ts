@@ -92,3 +92,83 @@ class VonkTestPost extends Model {
     await expect(env.executor.readLog(t, '../.env', 0)).rejects.toThrow(/Ongeldige/)
   })
 })
+
+describe('artisan (gedeeld)', async () => {
+  const { parseArtisanList, isReadOnlyArtisan, artisanSynopsis, artisanSuggestions } = await import('../src/shared/artisan')
+  const sample = `Warning: iets\n${JSON.stringify({
+    commands: [
+      { name: 'migrate', description: 'Run migrations', definition: { arguments: {}, options: { force: { name: '--force', shortcut: '-f', accept_value: false, description: 'Force' }, database: { name: 'database', shortcut: '', accept_value: true, description: 'DB' }, help: { name: '--help', shortcut: '-h', accept_value: false, description: '' } } } },
+      { name: 'migrate:status', description: 'Show status', definition: { arguments: {}, options: {} } },
+      { name: 'make:model', description: 'Create model', definition: { arguments: { name: { name: 'name', is_required: true, is_array: false, description: 'Naam' } }, options: {} } },
+      { name: 'secret', description: '', hidden: true, definition: {} }
+    ]
+  })}`
+
+  it('parseert artisan list en laat globale opties en verborgen commando’s weg', () => {
+    const list = parseArtisanList(sample)
+    expect(list.map((c) => c.name)).toEqual(['make:model', 'migrate', 'migrate:status'])
+    expect(list[1].options.map((o) => o.name)).toEqual(['force', 'database'])
+    expect(list[1].options[0].shortcut).toBe('f')
+    expect(artisanSynopsis(list[0])).toBe('make:model <name>')
+  })
+
+  it('stelt commando’s en opties voor', () => {
+    const list = parseArtisanList(sample)
+    expect(artisanSuggestions('mig', list).map((s) => s.value)).toEqual(['migrate', 'migrate:status'])
+    expect(artisanSuggestions('m:s', list).map((s) => s.value)).toEqual(['migrate:status'])
+    expect(artisanSuggestions('migrate --d', list)).toMatchObject([{ value: '--database=', replaceFrom: 8 }])
+    expect(artisanSuggestions('migrate --force --', list).map((s) => s.value)).toEqual(['--database='])
+  })
+
+  it('herkent read-only commando’s', () => {
+    expect(isReadOnlyArtisan('migrate:status --database=x')).toBe(true)
+    expect(isReadOnlyArtisan('php artisan route:list')).toBe(true)
+    expect(isReadOnlyArtisan('migrate')).toBe(false)
+  })
+})
+
+describe.skipIf(!LARAVEL_PATH)('artisan op een echte Laravel-app', () => {
+  const env = makeEnv()
+  const cmdFile = join(LARAVEL_PATH, 'app', 'Console', 'Commands', 'VonkSleep.php')
+  afterAll(() => {
+    rmSync(cmdFile, { force: true })
+    env.pool.closeAll()
+  })
+
+  it('haalt de commandolijst op', async () => {
+    const site = env.addLocalSite()
+    const list = await env.executor.artisanList({ serverId: site.serverId, siteId: site.id })
+    expect(list.some((c) => c.name === 'migrate:status')).toBe(true)
+  })
+
+  it('streamt uitvoer met kleuren en kan een lopend commando afbreken', async () => {
+    mkdirSync(join(LARAVEL_PATH, 'app', 'Console', 'Commands'), { recursive: true })
+    writeFileSync(
+      cmdFile,
+      `<?php
+namespace App\\Console\\Commands;
+use Illuminate\\Console\\Command;
+class VonkSleep extends Command {
+    protected $signature = 'vonk:sleep';
+    public function handle() { $this->info('gestart'); sleep(30); }
+}
+`
+    )
+    const site = env.addLocalSite()
+    const target = { serverId: site.serverId, siteId: site.id }
+    const chunks: string[] = []
+    const ctrl = new AbortController()
+    const started = Date.now()
+    const result = await env.executor.artisan(target, 'vonk:sleep', {
+      ansi: true,
+      signal: ctrl.signal,
+      onData: (c) => {
+        chunks.push(c)
+        if (c.includes('gestart')) ctrl.abort()
+      }
+    })
+    expect(chunks.join('')).toContain('\x1b[32mgestart')
+    expect(result.exitCode).toBeNull()
+    expect(Date.now() - started).toBeLessThan(10_000)
+  }, 20_000)
+})

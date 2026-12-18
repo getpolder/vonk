@@ -12,6 +12,7 @@ import {
   Search,
   Server as ServerIcon,
   Settings as SettingsIcon,
+  SquareChevronRight,
   SquareTerminal,
   Sun,
   Zap
@@ -26,6 +27,7 @@ import { ThemeProvider, useTheme } from './theme'
 import { FeedbackProvider, Kbd, MOD } from './ui'
 import { ActivityView } from './views/ActivityView'
 import { AgentsView } from './views/AgentsView'
+import { ArtisanView, type ArtisanRequest } from './views/ArtisanView'
 import { LogsView } from './views/LogsView'
 import { ScriptsView, type ScriptsRequest, type SnippetDraft } from './views/ScriptsView'
 import { ServersView } from './views/ServersView'
@@ -33,10 +35,11 @@ import { SettingsView } from './views/SettingsView'
 import { TerminalView, type TerminalTab } from './views/TerminalView'
 import { TinkerView, type TinkerContext } from './views/TinkerView'
 
-type View = 'tinker' | 'scripts' | 'terminal' | 'logs' | 'servers' | 'agents' | 'activity' | 'settings'
+type View = 'tinker' | 'artisan' | 'scripts' | 'terminal' | 'logs' | 'servers' | 'agents' | 'activity' | 'settings'
 
 const NAV: { id: View; label: string; icon: ReactNode; section: 'work' | 'manage' }[] = [
   { id: 'tinker', label: 'Tinker', icon: <Zap />, section: 'work' },
+  { id: 'artisan', label: 'Artisan', icon: <SquareChevronRight />, section: 'work' },
   { id: 'scripts', label: 'Scripts', icon: <FileCode2 />, section: 'work' },
   { id: 'terminal', label: 'Terminal', icon: <SquareTerminal />, section: 'work' },
   { id: 'logs', label: 'Logs', icon: <ScrollText />, section: 'work' },
@@ -63,6 +66,9 @@ export function App() {
 function Shell({ state }: { state: StateSnapshot }) {
   const { preference, setPreference } = useTheme()
   const [view, setView] = usePersistent<View>('view', 'tinker')
+  const [artisanRequest, setArtisanRequest] = useState<ArtisanRequest | null>(null)
+  const [artisanSeen, setArtisanSeen] = useState(false)
+  if (view === 'artisan' && !artisanSeen) setArtisanSeen(true)
   const [tinkerRequest, setTinkerRequest] = useState<{ siteId: string; nonce: number } | null>(null)
   const [terminals, setTerminals] = useState<TerminalTab[]>([])
   const [activeTerm, setActiveTerm] = useState<string | null>(null)
@@ -95,6 +101,11 @@ function Shell({ state }: { state: StateSnapshot }) {
     setView('tinker')
   }
 
+  const openArtisan = (siteId: string, command?: string) => {
+    setArtisanRequest({ siteId, command, nonce: Date.now() })
+    setView('artisan')
+  }
+
   const openScript = (req: Omit<ScriptsRequest, 'nonce'>) => {
     setScriptsRequest({ ...req, nonce: Date.now() })
     setView('scripts')
@@ -110,7 +121,7 @@ function Shell({ state }: { state: StateSnapshot }) {
         e.preventDefault()
         e.stopPropagation() // anders vangt Monaco Ctrl/Cmd+K als akkoord-toets
         setPalette((p) => !p)
-      } else if (mod && /^[1-8]$/.test(e.key)) {
+      } else if (mod && /^[1-9]$/.test(e.key)) {
         e.preventDefault()
         const all: View[] = [...NAV.map((n) => n.id), 'settings']
         setView(all[Number(e.key) - 1])
@@ -150,6 +161,15 @@ function Shell({ state }: { state: StateSnapshot }) {
         keywords: `${s.environment} ${s.path}`,
         icon: <Zap />,
         run: () => openTinker(s.id)
+      })),
+      ...state.data.sites.map((s) => ({
+        id: `artisan:${s.id}`,
+        group: 'Artisan op site',
+        label: s.name,
+        hint: serverName(s.serverId),
+        keywords: `artisan ${s.environment}`,
+        icon: <SquareChevronRight />,
+        run: () => openArtisan(s.id)
       })),
       ...state.data.snippets.map((s) => ({
         id: `script:${s.id}`,
@@ -254,9 +274,15 @@ function Shell({ state }: { state: StateSnapshot }) {
             onContext={setTinkerCtx}
           />
         )}
+        {/* Blijft gemount: uitvoer en een lopend commando gaan niet verloren bij wisselen van pagina. */}
+        {artisanSeen && (
+          <div className="view-keep" style={{ display: view === 'artisan' ? 'flex' : 'none' }}>
+            <ArtisanView state={state} request={artisanRequest} />
+          </div>
+        )}
         {view === 'scripts' && <ScriptsView state={state} request={scriptsRequest} />}
         {view === 'servers' && (
-          <ServersView state={state} focus={serverFocus} onOpenTerminal={openTerminal} onOpenTinker={openTinker} />
+          <ServersView state={state} focus={serverFocus} onOpenTerminal={openTerminal} onOpenTinker={openTinker} onOpenArtisan={openArtisan} />
         )}
         {view === 'logs' && <LogsView state={state} />}
         {view === 'agents' && <AgentsView state={state} />}

@@ -166,12 +166,20 @@ export class SshPool {
   async exec(
     serverId: string,
     command: string,
-    opts: { stdin?: string; timeoutMs?: number; signal?: AbortSignal } = {}
+    opts: {
+      stdin?: string
+      timeoutMs?: number
+      signal?: AbortSignal
+      onData?: (chunk: string) => void
+      /** Met een pty: afbreken stuurt dan SIGHUP naar het proces (signalen negeren veel sshd's). */
+      pty?: { cols: number; rows: number }
+    } = {}
   ): Promise<ExecResult> {
     const client = await this.get(serverId)
     const started = Date.now()
     return new Promise<ExecResult>((resolve, reject) => {
-      client.exec(command, (err, stream) => {
+      const execOpts = opts.pty ? { pty: { term: 'xterm-256color', cols: opts.pty.cols, rows: opts.pty.rows } } : {}
+      client.exec(command, execOpts, (err, stream) => {
         if (err) {
           // Verbinding kan stilletjes zijn weggevallen: opnieuw proberen bij een volgende call.
           this.close(serverId)
@@ -194,17 +202,28 @@ export class SshPool {
               })
             }, opts.timeoutMs)
           : undefined
+        let aborted = false
         opts.signal?.addEventListener('abort', () => {
+          aborted = true
           stream.signal('KILL')
           stream.close()
         })
-        stream.on('data', (d: Buffer) => (stdout += d.toString('utf8')))
-        stream.stderr.on('data', (d: Buffer) => (stderr += d.toString('utf8')))
+        stream.on('data', (d: Buffer) => {
+          const text = d.toString('utf8')
+          stdout += text
+          opts.onData?.(text)
+        })
+        stream.stderr.on('data', (d: Buffer) => {
+          const text = d.toString('utf8')
+          stderr += text
+          opts.onData?.(text)
+        })
         stream.on('close', (code: number | null) => {
           if (finished) return
           finished = true
           if (timer) clearTimeout(timer)
-          resolve({ stdout, stderr, exitCode: code ?? null, durationMs: Date.now() - started })
+          if (aborted) stderr += '\n[vonk] Afgebroken.'
+          resolve({ stdout, stderr, exitCode: aborted ? null : (code ?? null), durationMs: Date.now() - started })
         })
         if (opts.stdin !== undefined) stream.end(opts.stdin)
         else stream.end()

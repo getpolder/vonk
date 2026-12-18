@@ -15,6 +15,7 @@ import {
   type TinkerOptions,
   type TinkerResult
 } from '@shared/types'
+import { parseArtisanList, type ArtisanCommand } from '@shared/artisan'
 import introspectSource from './laravel/introspect.php?raw'
 import { buildRunnerScript, localQuote, parseRunnerOutput, shq, tinkerCommand } from './laravel/tinker'
 import type { SshPool } from './ssh/pool'
@@ -26,27 +27,13 @@ export interface ResolvedTarget {
   label: string
 }
 
-/** Laravel artisan-commando's die niets wijzigen en dus onder 'read' mogen. */
-export const READ_ONLY_ARTISAN = [
-  'about',
-  'route:list',
-  'migrate:status',
-  'schedule:list',
-  'queue:failed',
-  'queue:monitor',
-  'config:show',
-  'model:show',
-  'db:show',
-  'db:table',
-  'db:monitor',
-  'event:list',
-  'channel:list',
-  'env',
-  'list',
-  'inspire',
-  'horizon:status',
-  'pulse:check'
-]
+export { READ_ONLY_ARTISAN } from '@shared/artisan'
+
+/** Live uitvoer en afbreken voor langlopende commando's. */
+export interface StreamOptions {
+  onData?: (chunk: string) => void
+  signal?: AbortSignal
+}
 
 export class Executor {
   constructor(
@@ -74,14 +61,18 @@ export class Executor {
   async raw(
     resolved: ResolvedTarget,
     command: string,
-    opts: { cwd?: string; stdin?: string; timeoutMs?: number } = {}
+    opts: { cwd?: string; stdin?: string; timeoutMs?: number; env?: Record<string, string>; pty?: { cols: number; rows: number } } & StreamOptions = {}
   ): Promise<ExecResult> {
     const timeoutMs = opts.timeoutMs ?? this.timeoutMs
+    const { onData, signal } = opts
     if (resolved.server) {
-      const full = opts.cwd ? `cd ${shq(opts.cwd)} && ${command}` : command
-      return this.pool.exec(resolved.server.id, full, { stdin: opts.stdin, timeoutMs })
+      const env = Object.entries(opts.env ?? {})
+        .map(([k, v]) => `${k}=${shq(v)} `)
+        .join('')
+      const full = opts.cwd ? `cd ${shq(opts.cwd)} && ${env}${command}` : `${env}${command}`
+      return this.pool.exec(resolved.server.id, full, { stdin: opts.stdin, timeoutMs, onData, signal, pty: opts.pty })
     }
-    return runLocal(command, { cwd: opts.cwd, stdin: opts.stdin, timeoutMs })
+    return runLocal(command, { cwd: opts.cwd, stdin: opts.stdin, timeoutMs, env: opts.env, onData, signal })
   }
 
   async shell(target: Target, command: string): Promise<ExecResult> {
@@ -105,11 +96,46 @@ export class Executor {
     return parseRunnerOutput(exec)
   }
 
-  async artisan(target: Target, args: string): Promise<ExecResult> {
+  /**
+   * Artisan-commando op een site. `args` is de rest van de regel na `artisan` en gaat
+   * zoals ingetypt door de shell (quotes werken dus). Met `ansi` komen de kleuren mee
+   * en bepaalt `columns` de breedte van tabellen.
+   */
+  async artisan(
+    target: Target,
+    args: string,
+    opts: StreamOptions & { ansi?: boolean; columns?: number; timeoutMs?: number } = {}
+  ): Promise<ExecResult> {
     const r = this.resolve(target)
     if (!r.site) throw new Error('Artisan heeft een site nodig.')
     const php = r.server ? shq(r.site.phpBinary) : localQuote(r.site.phpBinary)
-    return this.raw(r, `${php} artisan ${args} --no-interaction`, { cwd: r.site.path })
+    const flags = `--no-interaction${opts.ansi ? ' --ansi' : ''}`
+    // `exec` zodat afbreken PHP zelf stopt en niet alleen de shell eromheen.
+    const execPrefix = r.server || process.platform !== 'win32' ? 'exec ' : ''
+    return this.raw(r, `${execPrefix}${php} artisan ${args} ${flags}`, {
+      cwd: r.site.path,
+      env: opts.ansi
+        ? {
+            // Voor mensen bedoeld: laravel/pao haalt anders kleuren weg als Vonk vanuit een agent-omgeving draait.
+            PAO_DISABLE: '1',
+            ...(opts.columns ? { COLUMNS: String(opts.columns) } : {})
+          }
+        : opts.columns
+          ? { COLUMNS: String(opts.columns) }
+          : undefined,
+      onData: opts.onData,
+      signal: opts.signal,
+      timeoutMs: opts.timeoutMs,
+      // Via SSH een pty bij live uitvoer: alleen zo stopt afbreken ook het proces op de server.
+      pty: opts.signal ? { cols: opts.columns ?? 120, rows: 40 } : undefined
+    })
+  }
+
+  /** Alle (zichtbare) artisan-commando's van een site, met argumenten en opties. */
+  async artisanList(target: Target): Promise<ArtisanCommand[]> {
+    const r = await this.artisan(target, 'list --format=json', { timeoutMs: 60_000 })
+    if (r.exitCode !== 0) throw new Error((r.stderr || r.stdout).trim().split('\n').slice(-3).join('\n') || 'artisan list mislukt')
+    return parseArtisanList(r.stdout)
   }
 
   /** Modellen, kolommen, relaties en scopes van een site, voor autocomplete. */
@@ -238,11 +264,24 @@ function wholeLines(buf: Buffer): Buffer {
 
 export function runLocal(
   command: string,
-  opts: { cwd?: string; stdin?: string; timeoutMs?: number }
+  opts: { cwd?: string; stdin?: string; timeoutMs?: number; env?: Record<string, string> } & StreamOptions
 ): Promise<ExecResult> {
   const started = Date.now()
   return new Promise((resolve) => {
-    const child = spawn(command, { cwd: opts.cwd, shell: true, windowsHide: true })
+    const child = spawn(command, {
+      cwd: opts.cwd,
+      shell: true,
+      windowsHide: true,
+      env: opts.env ? { ...process.env, ...opts.env } : undefined
+    })
+    let aborted = false
+    if (opts.signal) {
+      if (opts.signal.aborted) child.kill('SIGKILL')
+      opts.signal.addEventListener('abort', () => {
+        aborted = true
+        child.kill('SIGKILL')
+      })
+    }
     let stdout = ''
     let stderr = ''
     let timedOut = false
@@ -252,15 +291,24 @@ export function runLocal(
           child.kill('SIGKILL')
         }, opts.timeoutMs)
       : undefined
-    child.stdout.on('data', (d: Buffer) => (stdout += d.toString('utf8')))
-    child.stderr.on('data', (d: Buffer) => (stderr += d.toString('utf8')))
+    child.stdout.on('data', (d: Buffer) => {
+      const text = d.toString('utf8')
+      stdout += text
+      opts.onData?.(text)
+    })
+    child.stderr.on('data', (d: Buffer) => {
+      const text = d.toString('utf8')
+      stderr += text
+      opts.onData?.(text)
+    })
     child.on('error', (err) => {
       stderr += err.message
     })
     child.on('close', (code) => {
       if (timer) clearTimeout(timer)
       if (timedOut) stderr += `\n[vonk] Timeout na ${Math.round(opts.timeoutMs! / 1000)}s – proces afgebroken.`
-      resolve({ stdout, stderr, exitCode: timedOut ? null : code, durationMs: Date.now() - started })
+      if (aborted) stderr += '\n[vonk] Afgebroken.'
+      resolve({ stdout, stderr, exitCode: timedOut || aborted ? null : code, durationMs: Date.now() - started })
     })
     child.stdin.on('error', () => {})
     child.stdin.end(opts.stdin ?? '')

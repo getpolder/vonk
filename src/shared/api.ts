@@ -1,3 +1,4 @@
+import type { ArtisanCommand } from './artisan'
 import type {
   ActivityEntry,
   AppData,
@@ -61,6 +62,10 @@ export interface VonkApi {
   introspect(target: Target): Promise<SiteSchema>
   logFiles(target: Target): Promise<LogFile[]>
   readLog(target: Target, file: string, offset: number): Promise<LogChunk>
+  artisanList(target: Target): Promise<ArtisanCommand[]>
+  /** Voert `php artisan <args>` uit; uitvoer komt live binnen via 'artisan-data'. */
+  artisanRun(runId: string, target: Target, args: string, columns: number): Promise<ExecResult>
+  artisanCancel(runId: string): void
 
   terminalOpen(serverId: string, cols: number, rows: number): Promise<string>
   terminalWrite(id: string, data: string): void
@@ -73,5 +78,6 @@ export interface VonkApi {
   on(channel: 'mcp-status', fn: (status: McpStatus) => void): () => void
   on(channel: 'approval', fn: (req: ApprovalRequest) => void): () => void
   on(channel: 'terminal-data', fn: (msg: { id: string; data: string }) => void): () => void
+  on(channel: 'artisan-data', fn: (msg: { runId: string; data: string }) => void): () => void
   on(channel: 'terminal-exit', fn: (msg: { id: string; reason?: string }) => void): () => void
 }

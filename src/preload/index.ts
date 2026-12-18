@@ -34,6 +34,9 @@ const api: VonkApi = {
   introspect: invoke('site:introspect') as VonkApi['introspect'],
   logFiles: invoke('logs:files') as VonkApi['logFiles'],
   readLog: invoke('logs:read') as VonkApi['readLog'],
+  artisanList: invoke('artisan:list') as VonkApi['artisanList'],
+  artisanRun: invoke('artisan:run') as VonkApi['artisanRun'],
+  artisanCancel: (runId) => ipcRenderer.send('artisan:cancel', runId),
 
   terminalOpen: invoke('term:open') as VonkApi['terminalOpen'],
   terminalWrite: (id, data) => ipcRenderer.send('term:write', id, data),

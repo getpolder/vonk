@@ -679,3 +679,27 @@ details.disclosure > .disclosure-body { margin-top: 12px; }
 .group-field input::placeholder { color: var(--text-3); }
 .group-field input::-webkit-calendar-picker-indicator { display: none !important; }
 .group-field .chev { width: 12px; height: 12px; color: var(--text-3); pointer-events: none; }
+
+/* Artisan */
+.artisan-view { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.artisan-view .toolbar select.input { width: auto; max-width: 200px; }
+.artisan-input { position: relative; flex: 1; min-width: 200px; max-width: 640px; display: flex; align-items: center; height: 28px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); font-family: var(--mono); font-size: 12.5px; }
+.artisan-input:focus-within { border-color: var(--text-3); box-shadow: var(--focus); }
+.artisan-prefix { padding: 0 2px 0 10px; color: var(--text-3); white-space: nowrap; user-select: none; }
+.artisan-input input { flex: 1; min-width: 0; height: 100%; padding: 0 10px 0 6px; border: 0; background: none; font: inherit; color: var(--text); outline: none; }
+.artisan-suggest { position: absolute; z-index: 30; top: calc(100% + 4px); left: -1px; right: -1px; max-height: 340px; overflow: auto; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12); font-family: var(--font); }
+.artisan-suggest button { display: grid; grid-template-columns: minmax(140px, max-content) 1fr; gap: 14px; align-items: baseline; width: 100%; padding: 5px 8px; border: 0; border-radius: 5px; background: none; text-align: left; color: var(--text); }
+.artisan-suggest button.active { background: var(--hover); }
+.artisan-suggest .name { font-family: var(--mono); font-size: 12.5px; }
+.artisan-suggest .detail { font-size: 12px; color: var(--text-3); min-width: 0; }
+.artisan-help { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 12px; border-bottom: 1px solid var(--border); background: var(--toolbar); font-size: 12px; overflow-x: auto; scrollbar-width: none; flex-shrink: 0; }
+.artisan-help .synopsis { color: var(--text); white-space: nowrap; font-size: 12px; }
+.chip { height: 22px; padding: 0 8px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); font-family: var(--mono); font-size: 11.5px; color: var(--text-2); white-space: nowrap; flex-shrink: 0; }
+.chip:hover:not(:disabled) { border-color: var(--border-strong); color: var(--text); }
+.chip:disabled { opacity: 0.5; }
+.artisan-output { position: relative; flex: 1; min-height: 0; background: var(--bg); }
+:root[data-theme='dark'] .artisan-output { background: #18181b; }
+.artisan-term { position: absolute; inset: 8px 0 4px 12px; }
+.artisan-term .xterm-viewport { background: transparent !important; }
+.artisan-empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; background: inherit; }
+.view-keep { flex: 1; min-height: 0; flex-direction: column; }

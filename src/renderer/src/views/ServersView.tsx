@@ -7,6 +7,7 @@ import {
   KeyRound,
   Lock,
   Pencil,
+  SquareChevronRight,
   Plus,
   Search,
   Server as ServerIcon,
@@ -409,6 +410,7 @@ export function ServersView(props: {
   focus: { id: string; nonce: number } | null
   onOpenTerminal: (serverId: string) => void
   onOpenTinker: (siteId: string) => void
+  onOpenArtisan: (siteId: string) => void
 }) {
   const { state } = props
   const feedback = useFeedback()
@@ -691,6 +693,8 @@ export function ServersView(props: {
                           <MenuButton
                             size="sm"
                             items={[
+                              { label: 'Artisan', icon: <SquareChevronRight />, onSelect: () => props.onOpenArtisan(site.id) },
+                              'separator',
                               { label: 'Bewerken', icon: <Pencil />, onSelect: () => setSiteForm(site) },
                               { label: 'Verwijderen', icon: <Trash2 />, danger: true, onSelect: () => removeSite(site) }
                             ]}

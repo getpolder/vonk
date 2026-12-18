@@ -10,6 +10,7 @@ Desktop-app (macOS, Windows, Linux) om snel PHP/tinker-code en scripts uit te vo
   - **Tabel**: collecties en arrays van modellen ook als sorteerbare tabel (kopiëren als TSV).
   - **Rollback**: draai alles in een databasetransactie die na afloop wordt teruggedraaid. Per site instelbaar: *standaard uit*, *standaard aan* (standaard voor productie) of *altijd*; bij *altijd* kan ook een agent het niet uitzetten. Let op: mails, queues, cache en bestanden worden niet teruggedraaid.
   - **Meerdere sites tegelijk**: dezelfde code op bv. alle productiesites, met **Vergelijken**: de uitkomsten per veld naast elkaar, verschillen gemarkeerd.
+- **Artisan**: `php artisan …` op een site met live uitvoer in kleur (tabellen op de juiste breedte), aanvullen van commando's en opties uit `artisan list` van die site (`Tab`), de syntax van het gekozen commando, recente commando's per site (`↑`) en stoppen met `Ctrl+C` of de knop. Op productie vraagt Vonk bevestiging voor alles wat niet alleen leest; commando's als `migrate:fresh` of `db:wipe` altijd buiten lokale sites. Te openen via de zijbalk, `Cmd/Ctrl+K` → *Artisan op site*, of het menu van een site bij Servers.
 - **Servers & sites**: SSH-verbindingen opslaan (agent, private key of wachtwoord), importeren uit `~/.ssh/config`, jump hosts, en per server meerdere Laravel-projecten.
 - **Snel verbinden**: ingebouwde terminal (xterm.js) per server, of openen in je eigen terminal-app, of het `ssh`-commando kopiëren.
 - **Scripts**: bibliotheek van shell- en tinker-snippets die je op één of meer servers/sites tegelijk uitvoert.
@@ -19,7 +20,7 @@ Desktop-app (macOS, Windows, Linux) om snel PHP/tinker-code en scripts uit te vo
 - **Activiteitenlog**: alles wat jij en agents uitvoeren, met resultaat.
 - **MCP-server** (Streamable HTTP op `127.0.0.1:7811/mcp`) met rechten per server en site.
 - **Licht en donker thema**: volgt standaard het systeem; wisselen via Instellingen of de knop rechtsonder.
-- **Snel navigeren**: `Cmd/Ctrl+K` opent het zoekvenster (verbinden, tinker op een site, scripts, pagina's), `Ctrl+1…8` springt naar een pagina, `Cmd/Ctrl+B` klapt de zijbalk in tot alleen iconen (onthouden tussen sessies), `Cmd/Ctrl+S` slaat een script op.
+- **Snel navigeren**: `Cmd/Ctrl+K` opent het zoekvenster (verbinden, tinker op een site, scripts, pagina's), `Ctrl+1…9` springt naar een pagina, `Cmd/Ctrl+B` klapt de zijbalk in tot alleen iconen (onthouden tussen sessies), `Cmd/Ctrl+S` slaat een script op.
 
 ## MCP
 

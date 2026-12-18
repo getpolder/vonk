@@ -6,6 +6,8 @@ import {
   History,
   Monitor,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Search,
   Server as ServerIcon,
   Settings as SettingsIcon,
@@ -64,6 +66,8 @@ function Shell({ state }: { state: StateSnapshot }) {
   const [scriptsRequest, setScriptsRequest] = useState<ScriptsRequest | null>(null)
   const [serverFocus, setServerFocus] = useState<{ id: string; nonce: number } | null>(null)
   const [palette, setPalette] = useState(false)
+  const [collapsed, setCollapsed] = usePersistent<boolean>('sidebar:collapsed', false)
+  const toggleSidebar = () => setCollapsed((c) => !c)
 
   const openTerminal = (serverId: string) => {
     const server = state.data.servers.find((s) => s.id === serverId)
@@ -106,6 +110,12 @@ function Shell({ state }: { state: StateSnapshot }) {
         e.preventDefault()
         const all: View[] = [...NAV.map((n) => n.id), 'settings']
         setView(all[Number(e.key) - 1])
+      } else if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') {
+        // Niet afvangen in de terminal: Ctrl+B is daar o.a. de tmux-prefix.
+        if ((e.target as HTMLElement | null)?.closest?.('.terminal-host')) return
+        e.preventDefault()
+        e.stopPropagation()
+        setCollapsed((c) => !c)
       } else if (mod && e.key === ',') {
         e.preventDefault()
         setView('settings')
@@ -113,7 +123,7 @@ function Shell({ state }: { state: StateSnapshot }) {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [setView])
+  }, [setView, setCollapsed])
 
   const commands = useMemo<Command[]>(() => {
     const serverName = (id: string) =>
@@ -178,41 +188,57 @@ function Shell({ state }: { state: StateSnapshot }) {
         keywords: 'theme licht donker dark light',
         icon: THEME_ICON[t],
         run: () => setPreference(t)
-      }))
+      })),
+      {
+        id: 'sidebar',
+        group: 'Weergave',
+        label: collapsed ? 'Zijbalk uitklappen' : 'Zijbalk inklappen',
+        hint: `${MOD}B`,
+        keywords: 'sidebar menu focus',
+        icon: collapsed ? <PanelLeftOpen /> : <PanelLeftClose />,
+        run: toggleSidebar
+      }
     ]
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.data, preference])
+  }, [state.data, preference, collapsed])
 
   return (
-    <div className={`app platform-${state.platform}`}>
+    <div className={`app platform-${state.platform} ${collapsed ? 'collapsed' : ''}`}>
       <nav className="sidebar">
         <div className="brand">
           <span className="brand-mark">
             <Zap />
           </span>
-          Vonk
+          <span className="label">Vonk</span>
         </div>
-        <button className="search-trigger" onClick={() => setPalette(true)}>
+        <button className="search-trigger" onClick={() => setPalette(true)} title={collapsed ? `Zoeken (${MOD}K)` : undefined}>
           <Search />
-          <span className="grow">Zoeken…</span>
+          <span className="grow label">Zoeken…</span>
           <Kbd>{MOD}K</Kbd>
         </button>
         <div className="nav-section">Werkruimte</div>
         {NAV.filter((n) => n.section === 'work').map((n) => (
-          <NavItem key={n.id} active={view === n.id} icon={n.icon} label={n.label} onClick={() => setView(n.id)}>
+          <NavItem key={n.id} collapsed={collapsed} active={view === n.id} icon={n.icon} label={n.label} onClick={() => setView(n.id)}>
             {n.id === 'terminal' && terminals.length > 0 && <span className="count">{terminals.length}</span>}
           </NavItem>
         ))}
         <div className="nav-section">Beheer</div>
         {NAV.filter((n) => n.section === 'manage').map((n) => (
-          <NavItem key={n.id} active={view === n.id} icon={n.icon} label={n.label} onClick={() => setView(n.id)}>
+          <NavItem key={n.id} collapsed={collapsed} active={view === n.id} icon={n.icon} label={n.label} onClick={() => setView(n.id)}>
             {n.id === 'agents' && (
               <span className={`dot alert ${state.mcp.running ? 'ok' : state.data.settings.mcp.enabled ? 'danger' : ''}`} />
             )}
           </NavItem>
         ))}
         <div className="spacer" />
-        <NavItem active={view === 'settings'} icon={<SettingsIcon />} label="Instellingen" onClick={() => setView('settings')} />
+        <NavItem collapsed={collapsed} active={view === 'settings'} icon={<SettingsIcon />} label="Instellingen" onClick={() => setView('settings')} />
+        <NavItem
+          active={false}
+          icon={collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+          label="Inklappen"
+          tooltip={`${collapsed ? 'Zijbalk uitklappen' : 'Zijbalk inklappen'} (${MOD}B)`}
+          onClick={toggleSidebar}
+        />
       </nav>
 
       <main className="main">
@@ -265,11 +291,24 @@ function Shell({ state }: { state: StateSnapshot }) {
   )
 }
 
-function NavItem(props: { active: boolean; icon: ReactNode; label: string; onClick: () => void; children?: ReactNode }) {
+function NavItem(props: {
+  active: boolean
+  icon: ReactNode
+  label: string
+  tooltip?: string
+  collapsed?: boolean
+  onClick: () => void
+  children?: ReactNode
+}) {
   return (
-    <button className={`nav-item ${props.active ? 'active' : ''}`} onClick={props.onClick}>
+    <button
+      className={`nav-item ${props.active ? 'active' : ''}`}
+      onClick={props.onClick}
+      title={props.tooltip ?? (props.collapsed ? props.label : undefined)}
+      aria-label={props.label}
+    >
       {props.icon}
-      {props.label}
+      <span className="label">{props.label}</span>
       {props.children}
     </button>
   )

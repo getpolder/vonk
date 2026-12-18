@@ -13,7 +13,7 @@ Desktop-app (macOS, Windows, Linux) om snel PHP/tinker-code en scripts uit te vo
 - **Activiteitenlog**: alles wat jij en agents uitvoeren, met resultaat.
 - **MCP-server** (Streamable HTTP op `127.0.0.1:7811/mcp`) met rechten per server en site.
 - **Licht en donker thema**: volgt standaard het systeem; wisselen via Instellingen of de knop rechtsonder.
-- **Snel navigeren**: `Cmd/Ctrl+K` opent het zoekvenster (verbinden, tinker op een site, scripts, pagina's), `Ctrl+1…7` springt naar een pagina, `Cmd/Ctrl+S` slaat een script op.
+- **Snel navigeren**: `Cmd/Ctrl+K` opent het zoekvenster (verbinden, tinker op een site, scripts, pagina's), `Ctrl+1…7` springt naar een pagina, `Cmd/Ctrl+B` klapt de zijbalk in tot alleen iconen (onthouden tussen sessies), `Cmd/Ctrl+S` slaat een script op.
 
 ## MCP
 

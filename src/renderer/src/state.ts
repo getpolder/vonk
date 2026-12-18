@@ -46,7 +46,7 @@ export function groupedTargets(state: StateSnapshot): { server: Pick<Server, 'id
   return groups
 }
 
-export function usePersistent<T>(key: string, initial: T): [T, (v: T) => void] {
+export function usePersistent<T>(key: string, initial: T): [T, (v: T | ((prev: T) => T)) => void] {
   const [value, setValue] = useState<T>(() => {
     try {
       const raw = localStorage.getItem(`vonk:${key}`)
@@ -56,9 +56,12 @@ export function usePersistent<T>(key: string, initial: T): [T, (v: T) => void] {
     }
   })
   const set = useCallback(
-    (v: T) => {
-      setValue(v)
-      localStorage.setItem(`vonk:${key}`, JSON.stringify(v))
+    (v: T | ((prev: T) => T)) => {
+      setValue((prev) => {
+        const next = typeof v === 'function' ? (v as (prev: T) => T)(prev) : v
+        localStorage.setItem(`vonk:${key}`, JSON.stringify(next))
+        return next
+      })
     },
     [key]
   )

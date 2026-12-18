@@ -1,5 +1,21 @@
 import { spawn } from 'node:child_process'
-import { LOCAL_SERVER_ID, type ExecResult, type RunOutcome, type Server, type Site, type Target, type TinkerOptions, type TinkerResult } from '@shared/types'
+import { open, readdir, stat } from 'node:fs/promises'
+import { join } from 'node:path'
+import {
+  LOCAL_SERVER_ID,
+  rollbackPolicy,
+  type ExecResult,
+  type LogChunk,
+  type LogFile,
+  type RunOutcome,
+  type Server,
+  type Site,
+  type SiteSchema,
+  type Target,
+  type TinkerOptions,
+  type TinkerResult
+} from '@shared/types'
+import introspectSource from './laravel/introspect.php?raw'
 import { buildRunnerScript, localQuote, parseRunnerOutput, shq, tinkerCommand } from './laravel/tinker'
 import type { SshPool } from './ssh/pool'
 import type { Store } from './store'
@@ -76,6 +92,8 @@ export class Executor {
   async tinker(target: Target, code: string, options: TinkerOptions = {}): Promise<TinkerResult> {
     const r = this.resolve(target)
     if (!r.site) throw new Error('Tinker heeft een site (Laravel-project) nodig, niet alleen een server.')
+    // Rollback afgedwongen voor deze site: geldt voor de app én voor agents.
+    if (rollbackPolicy(r.site) === 'enforce') options = { ...options, rollback: true }
     const script = buildRunnerScript({ code, ...options })
     const exec = r.server
       ? await this.raw(r, tinkerCommand(r.site.path, r.site.phpBinary), { stdin: script })
@@ -92,6 +110,87 @@ export class Executor {
     if (!r.site) throw new Error('Artisan heeft een site nodig.')
     const php = r.server ? shq(r.site.phpBinary) : localQuote(r.site.phpBinary)
     return this.raw(r, `${php} artisan ${args} --no-interaction`, { cwd: r.site.path })
+  }
+
+  /** Modellen, kolommen, relaties en scopes van een site, voor autocomplete. */
+  async introspect(target: Target): Promise<SiteSchema> {
+    const r = await this.tinker(target, introspectSource, { rollback: true })
+    if (!r.ok || !r.json || typeof r.json !== 'object') {
+      throw new Error(r.error ? `${r.error.class}: ${r.error.message}` : 'Geen schema ontvangen')
+    }
+    return { ...(r.json as Omit<SiteSchema, 'fetchedAt'>), fetchedAt: Date.now() }
+  }
+
+  /** Logbestanden in storage/logs, nieuwste eerst. */
+  async logFiles(target: Target): Promise<LogFile[]> {
+    const r = this.resolve(target)
+    if (!r.site) throw new Error('Logs lezen heeft een site nodig.')
+    if (!r.server) {
+      const dir = join(r.site.path, 'storage', 'logs')
+      const names = (await readdir(dir).catch(() => [] as string[])).filter((n) => LOG_NAME.test(n))
+      const files = await Promise.all(
+        names.map(async (name) => {
+          const st = await stat(join(dir, name))
+          return { name, size: st.size, mtime: st.mtimeMs }
+        })
+      )
+      return files.sort((a, b) => b.mtime - a.mtime).slice(0, 30).map(({ name, size }) => ({ name, size }))
+    }
+    const res = await this.raw(
+      r,
+      `cd storage/logs 2>/dev/null || exit 0; for f in $(ls -1t -- *.log 2>/dev/null | head -n 30); do printf '%s\t%s\n' "$f" "$(wc -c < "$f" | tr -d ' ')"; done`,
+      { cwd: r.site.path }
+    )
+    return res.stdout
+      .split('\n')
+      .map((l) => l.split('\t'))
+      .filter(([name, size]) => name && LOG_NAME.test(name) && size)
+      .map(([name, size]) => ({ name, size: Number(size) }))
+  }
+
+  /**
+   * Leest een logbestand vanaf `offset`. Bij offset < 0, of als het bestand kleiner werd (rotatie),
+   * begint het bij de laatste 256 KB. Geeft alleen hele regels terug.
+   */
+  async readLog(target: Target, file: string, offset: number): Promise<LogChunk> {
+    if (!LOG_NAME.test(file)) throw new Error('Ongeldige bestandsnaam')
+    const r = this.resolve(target)
+    if (!r.site) throw new Error('Logs lezen heeft een site nodig.')
+    const TAIL = 256 * 1024
+    const MAX = 512 * 1024
+    let size: number
+    let start: number
+    let data: string
+    if (!r.server) {
+      const handle = await open(join(r.site.path, 'storage', 'logs', file), 'r')
+      try {
+        size = (await handle.stat()).size
+        start = offset < 0 || offset > size ? Math.max(0, size - TAIL) : offset
+        const buf = Buffer.alloc(Math.min(MAX, size - start))
+        const { bytesRead } = await handle.read(buf, 0, buf.length, start)
+        const used = wholeLines(buf.subarray(0, bytesRead))
+        return { size, start, next: start + used.length, data: used.toString('utf8'), reset: start !== offset }
+      } finally {
+        await handle.close()
+      }
+    }
+    const res = await this.raw(
+      r,
+      `f=storage/logs/${file}; [ -f "$f" ] || { echo "Bestand niet gevonden" >&2; exit 1; }; ` +
+        `s=$(wc -c < "$f" | tr -d ' '); o=${Math.floor(offset)}; ` +
+        `if [ "$o" -lt 0 ] || [ "$o" -gt "$s" ]; then if [ "$s" -gt ${TAIL} ]; then o=$((s-${TAIL})); else o=0; fi; fi; ` +
+        `echo "$s $o"; tail -c +$((o+1)) "$f" | head -c ${MAX}`,
+      { cwd: r.site.path }
+    )
+    if (res.exitCode !== 0) throw new Error(res.stderr.trim() || 'Log lezen mislukt')
+    const nl = res.stdout.indexOf('\n')
+    const [s, o] = res.stdout.slice(0, nl).trim().split(' ').map(Number)
+    size = s
+    start = o
+    const body = Buffer.from(res.stdout.slice(nl + 1), 'utf8')
+    const used = wholeLines(body)
+    data = used.toString('utf8')
+    return { size, start, next: start + used.length, data, reset: start !== offset }
   }
 
   /** Laatste regels van het nieuwste logbestand in storage/logs. */
@@ -127,6 +226,14 @@ export class Executor {
     await Promise.all(Array.from({ length: Math.min(concurrency, targets.length) }, worker))
     return results
   }
+}
+
+const LOG_NAME = /^[\w.-]+\.log$/
+
+/** Tot en met de laatste newline; als er geen is maar de buffer vol zit, alles. */
+function wholeLines(buf: Buffer): Buffer {
+  const last = buf.lastIndexOf(0x0a)
+  return last === -1 ? (buf.length >= 512 * 1024 ? buf : buf.subarray(0, 0)) : buf.subarray(0, last + 1)
 }
 
 export function runLocal(

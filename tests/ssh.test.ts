@@ -70,6 +70,36 @@ describe.skipIf(!PORT)('SSH', () => {
     expect(log.exitCode === 0 || log.stderr.includes('Geen logbestanden')).toBe(true)
   })
 
+  it.skipIf(!LARAVEL_PATH)('leest en volgt logs via SSH', async () => {
+    const { appendFileSync, mkdirSync, rmSync, writeFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const dir = join(LARAVEL_PATH, 'storage', 'logs')
+    const file = join(dir, 'vonk-ssh-test.log')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(file, 'regel één\n')
+    try {
+      const site = env.store.saveSite({
+        serverId: server.id,
+        name: 'remote-logs',
+        path: LARAVEL_PATH,
+        phpBinary: 'php',
+        environment: 'staging',
+        mcpAccess: 'full'
+      })
+      const t = { serverId: server.id, siteId: site.id }
+      expect((await env.executor.logFiles(t)).find((f) => f.name === 'vonk-ssh-test.log')?.size).toBe(12)
+      const first = await env.executor.readLog(t, 'vonk-ssh-test.log', -1)
+      expect(first).toMatchObject({ start: 0, next: 12, data: 'regel één\n', reset: true })
+      appendFileSync(file, 'twee\ndrie')
+      const next = await env.executor.readLog(t, 'vonk-ssh-test.log', first.next)
+      expect(next).toMatchObject({ start: 12, next: 17, data: 'twee\n', reset: false })
+      writeFileSync(file, 'nieuw\n') // rotatie: bestand is kleiner geworden
+      expect(await env.executor.readLog(t, 'vonk-ssh-test.log', 17)).toMatchObject({ start: 0, data: 'nieuw\n', reset: true })
+    } finally {
+      rmSync(file, { force: true })
+    }
+  })
+
   it('opent een interactieve shell', async () => {
     const stream = await env.pool.shell(server.id, { term: 'xterm', cols: 80, rows: 24 })
     const out = await new Promise<string>((resolve) => {

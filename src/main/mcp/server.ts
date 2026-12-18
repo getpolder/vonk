@@ -1,3 +1,4 @@
+import { applyParams, parseParams } from '@shared/params'
 import { randomUUID, timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from 'node:http'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -11,7 +12,8 @@ import {
   type McpStatus,
   type Site,
   type Target,
-  type TinkerResult
+  type TinkerResult,
+  rollbackPolicy
 } from '@shared/types'
 import { READ_ONLY_ARTISAN, type Executor } from '../executor'
 import type { Store } from '../store'
@@ -345,6 +347,7 @@ export class McpHost {
             path: s.path,
             environment: s.environment,
             access: s.mcpAccess,
+            rollback: rollbackPolicy(s) === 'enforce' ? 'altijd (afgedwongen)' : undefined,
             notes: s.notes
           }))
         })
@@ -471,7 +474,8 @@ try {
         description:
           'Voert PHP-code uit binnen de gebooteerde Laravel-applicatie (zoals tinker). De waarde van de laatste ' +
           'expressie wordt teruggegeven (als JSON indien mogelijk). Korte modelnamen werken (User::count()). ' +
-          'Met rollback=true draait alles in een DB-transactie die wordt teruggedraaid. Meerdere sites tegelijk kan.',
+          'Met rollback=true draait alles in een DB-transactie die wordt teruggedraaid; op sites met rollback ' +
+          '"altijd (afgedwongen)" gebeurt dat hoe dan ook. Meerdere sites tegelijk kan.',
         inputSchema: {
           sites: z.array(siteArg).min(1).describe('Eén of meer sites'),
           code: z.string().describe('PHP-code zonder <?php'),
@@ -482,7 +486,11 @@ try {
       },
       async ({ sites, code, rollback, collect_queries }) => {
         const targets = this.parseTargets(sites)
-        await this.guard(clientName(), targets, 'execute', `run_tinker${rollback ? ' (rollback)' : ''}`, code, 'php')
+        const forced = targets.every((t) => {
+          const site = t.siteId ? this.store.getSite(t.siteId) : undefined
+          return site ? rollbackPolicy(site) === 'enforce' : false
+        })
+        await this.guard(clientName(), targets, 'execute', `run_tinker${rollback || forced ? ' (rollback)' : ''}`, code, 'php')
         const results = await this.executor.many(targets, (t) =>
           this.executor.tinker(t, code, { rollback, collectQueries: collect_queries })
         )
@@ -538,7 +546,14 @@ try {
         textResult(
           this.store.all.snippets
             .filter((s) => s.mcpExposed)
-            .map((s) => ({ id: s.id, name: s.name, kind: s.kind, description: s.description, body: s.body }))
+            .map((s) => ({
+              id: s.id,
+              name: s.name,
+              kind: s.kind,
+              description: s.description,
+              params: parseParams(s.body),
+              body: s.body
+            }))
         )
     )
 
@@ -546,29 +561,36 @@ try {
       'run_snippet',
       {
         title: 'Opgeslagen script uitvoeren',
-        description: 'Voert een opgeslagen snippet uit op één of meer doelen. Tinker-snippets vereisen sites.',
+        description:
+          'Voert een opgeslagen snippet uit op één of meer doelen. Tinker-snippets vereisen sites. ' +
+          'Parameters ({{naam}} in het script, zie list_snippets) geef je mee in `params`; ze worden veilig gequote ingevoegd.',
         inputSchema: {
           snippet: z.string().describe('Snippet-id of -naam'),
+          params: z
+            .record(z.string(), z.union([z.string(), z.number()]))
+            .optional()
+            .describe('Waarden voor de parameters van het script'),
           sites: z.array(siteArg).optional(),
           servers: z.array(z.string()).optional()
         },
         annotations: { destructiveHint: true }
       },
-      async ({ snippet, sites, servers }) => {
+      async ({ snippet, params, sites, servers }) => {
         const needle = snippet.toLowerCase()
         const s = this.store.all.snippets.find(
           (x) => x.mcpExposed && (x.id === snippet || x.name.toLowerCase() === needle)
         )
         if (!s) throw new Error(`Snippet "${snippet}" niet gevonden of niet vrijgegeven voor agents.`)
         const targets = this.parseTargets(sites, s.kind === 'tinker' ? undefined : servers)
-        await this.guard(clientName(), targets, 'execute', `snippet: ${s.name}`, s.body, s.kind === 'tinker' ? 'php' : 'shell')
+        const body = applyParams(s.body, s.kind, params ?? {})
+        await this.guard(clientName(), targets, 'execute', `snippet: ${s.name}`, body, s.kind === 'tinker' ? 'php' : 'shell')
         if (s.kind === 'tinker') {
-          const results = await this.executor.many(targets, (t) => this.executor.tinker(t, s.body))
-          for (const r of results) this.log(clientName(), `snippet: ${s.name}`, [r.target], s.body, r.ok && !!r.result?.ok)
+          const results = await this.executor.many(targets, (t) => this.executor.tinker(t, body))
+          for (const r of results) this.log(clientName(), `snippet: ${s.name}`, [r.target], body, r.ok && !!r.result?.ok)
           return textResult(results.map((r) => ({ target: r.label, ...(r.result ? summarizeTinker(r.result) : { ok: false, error: r.error }) })))
         }
-        const results = await this.executor.many(targets, (t) => this.executor.shell(t, s.body))
-        for (const r of results) this.log(clientName(), `snippet: ${s.name}`, [r.target], s.body, r.ok && r.result?.exitCode === 0)
+        const results = await this.executor.many(targets, (t) => this.executor.shell(t, body))
+        for (const r of results) this.log(clientName(), `snippet: ${s.name}`, [r.target], body, r.ok && r.result?.exitCode === 0)
         return textResult(
           results.map((r) => ({
             target: r.label,

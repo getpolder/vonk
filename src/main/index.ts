@@ -177,7 +177,7 @@ function registerIpc(): void {
     for (const r of results)
       store.addActivity({
         source: 'app',
-        action: options.rollback ? 'tinker (rollback)' : 'tinker',
+        action: r.result?.rolledBack || options.rollback ? 'tinker (rollback)' : 'tinker',
         targetLabel: r.label,
         detail: code,
         status: r.ok && r.result?.ok ? 'ok' : 'error',
@@ -185,6 +185,10 @@ function registerIpc(): void {
       })
     return results
   })
+
+  ipcMain.handle('site:introspect', (_e, target: Target) => executor.introspect(target))
+  ipcMain.handle('logs:files', (_e, target: Target) => executor.logFiles(target))
+  ipcMain.handle('logs:read', (_e, target: Target, file: string, offset: number) => executor.readLog(target, file, offset))
 
   ipcMain.handle('term:open', async (_e, serverId: string, cols: number, rows: number) => {
     const stream = await pool.shell(serverId, { term: 'xterm-256color', cols, rows })

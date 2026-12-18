@@ -31,6 +31,9 @@ const api: VonkApi = {
 
   runShell: invoke('run:shell') as VonkApi['runShell'],
   runTinker: invoke('run:tinker') as VonkApi['runTinker'],
+  introspect: invoke('site:introspect') as VonkApi['introspect'],
+  logFiles: invoke('logs:files') as VonkApi['logFiles'],
+  readLog: invoke('logs:read') as VonkApi['readLog'],
 
   terminalOpen: invoke('term:open') as VonkApi['terminalOpen'],
   terminalWrite: (id, data) => ipcRenderer.send('term:write', id, data),

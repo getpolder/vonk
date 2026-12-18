@@ -3,11 +3,14 @@ import type {
   AppData,
   ApprovalRequest,
   ExecResult,
+  LogChunk,
+  LogFile,
   McpStatus,
   RunOutcome,
   Server,
   Settings,
   Site,
+  SiteSchema,
   Snippet,
   SshConfigHost,
   Target,
@@ -55,6 +58,9 @@ export interface VonkApi {
 
   runShell(targets: Target[], command: string): Promise<RunOutcome<ExecResult>[]>
   runTinker(targets: Target[], code: string, options: TinkerOptions): Promise<RunOutcome<TinkerResult>[]>
+  introspect(target: Target): Promise<SiteSchema>
+  logFiles(target: Target): Promise<LogFile[]>
+  readLog(target: Target, file: string, offset: number): Promise<LogChunk>
 
   terminalOpen(serverId: string, cols: number, rows: number): Promise<string>
   terminalWrite(id: string, data: string): void

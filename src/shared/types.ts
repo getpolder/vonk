@@ -44,12 +44,60 @@ export interface Site {
   phpBinary: string
   environment: 'production' | 'staging' | 'development' | 'local'
   mcpAccess: McpAccess
+  /** Rollback-beleid voor tinker. Niet gezet = 'default' op productie, anders 'off'. */
+  rollback?: RollbackPolicy
   notes?: string
+}
+
+/**
+ * off: rollback staat standaard uit.
+ * default: rollback staat standaard aan; uitzetten vraagt bevestiging.
+ * enforce: tinker draait altijd met rollback, ook voor agents (alleen-lezen voor de database).
+ */
+export type RollbackPolicy = 'off' | 'default' | 'enforce'
+
+export function rollbackPolicy(site: Pick<Site, 'environment' | 'rollback'>): RollbackPolicy {
+  return site.rollback ?? (site.environment === 'production' ? 'default' : 'off')
 }
 
 export const LOCAL_SERVER_ID = 'local'
 
 export type SnippetKind = 'shell' | 'tinker'
+
+/** Wat Vonk van een Laravel-project weet voor autocomplete. */
+export interface SiteSchema {
+  models: SchemaModel[]
+  laravel: string | null
+  php: string
+  fetchedAt: number
+}
+
+export interface SchemaModel {
+  name: string
+  class: string
+  table: string | null
+  columns: { name: string; type: string; nullable: boolean }[]
+  relations: { name: string; type: string; related: string | null }[]
+  scopes: string[]
+  error?: string
+}
+
+export interface LogFile {
+  name: string
+  size: number
+}
+
+export interface LogChunk {
+  /** Bestandsgrootte in bytes. */
+  size: number
+  /** Byte-offset waar `data` begint. */
+  start: number
+  /** Offset voor de volgende aanvraag. */
+  next: number
+  data: string
+  /** Het bestand is kleiner geworden (rotatie) of dit is de eerste aanvraag. */
+  reset: boolean
+}
 
 export interface Snippet {
   id: string

@@ -167,7 +167,7 @@ export function TinkerResultCard({
       {r && !r.error && active === 'json' && <pre className="output selectable">{JSON.stringify(r.json, null, 2)}</pre>}
       {r && (active === 'output' || (r.error && r.output)) && <pre className="output selectable">{r.output}</pre>}
       {r && !r.error && active === 'queries' && (
-        <div>
+        <div className="query-list">
           {r.queries.map((q, i) => (
             <div key={i} className="query-row selectable">
               <code>{q.sql}</code>

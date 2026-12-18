@@ -446,10 +446,9 @@ details.disclosure > .disclosure-body { margin-top: 12px; }
 .gutter:hover, .gutter.dragging { background: var(--accent); }
 .editor-host { flex: 1; min-height: 0; background: var(--surface); }
 
-.env-banner { display: flex; align-items: center; gap: 8px; padding: 5px 12px; font-size: 12px; background: var(--danger-soft); color: var(--text-2); border-bottom: 1px solid var(--border); }
-.env-banner strong { color: var(--danger); font-weight: 600; }
-.env-banner svg { width: 14px; height: 14px; color: var(--danger); }
-.env-banner.safe { background: var(--warn-soft); }
+.env-banner { display: flex; align-items: center; gap: 7px; padding: 4px 14px; font-size: 11.5px; background: var(--surface); color: var(--text-3); border-bottom: 1px solid var(--border); }
+.env-banner strong { color: var(--danger); font-weight: 500; }
+.env-banner svg { width: 13px; height: 13px; color: var(--danger); }
 .env-banner.safe strong, .env-banner.safe svg { color: var(--warn); }
 
 /* target select */

@@ -255,11 +255,26 @@ function SiteForm(props: { state: StateSnapshot; initial: SiteDraft; onClose: ()
             </button>
           </div>
         </Field>
-        {check && (
-          <div className={`callout span-2 ${check.exitCode === 0 ? 'ok' : 'danger'}`}>
-            <span className="mono selectable">{(check.stdout + check.stderr).trim() || 'Geen output'}</span>
-          </div>
-        )}
+        {check && (() => {
+          const output = (check.stdout + check.stderr).trim()
+          const permission = /permission denied/i.test(output)
+          const warned = check.exitCode === 0 && (permission || /\b(warning|deprecated|notice)\b/i.test(output))
+          const server = props.state.data.servers.find((s) => s.id === d.serverId)
+          return (
+            <div className={`callout span-2 check-output ${check.exitCode !== 0 ? 'danger' : warned ? 'warn' : 'ok'}`}>
+              <div>
+                <span className="mono selectable">{output || 'Geen output'}</span>
+                {permission && (
+                  <p className="check-hint">
+                    De SSH-user{server ? ` (${server.username})` : ''} mag niet schrijven in de storage-map van deze
+                    site. Log in als de user van de site, anders kan tinker cachebestanden aanmaken die de site zelf
+                    niet meer kan overschrijven.
+                  </p>
+                )}
+              </div>
+            </div>
+          )
+        })()}
         <Field label="Omgeving" className="span-2">
           <Segmented
             value={d.environment}

@@ -1,70 +1,93 @@
 # Vonk ✦
 
-Desktop-app (macOS, Windows, Linux) om snel PHP/tinker-code en scripts uit te voeren op je Laravel-sites, lokaal en via SSH. Met ingebouwde MCP-server, zodat agents (Claude Code, Cursor, …) informatie over je sites kunnen ophalen en, met jouw toestemming, code kunnen uitvoeren.
+A desktop app (macOS, Windows, Linux) for quickly running PHP/Tinker code, Artisan commands and scripts on your Laravel sites, locally and over SSH. It has a built-in MCP server, so agents (Claude Code, Cursor, …) can look up information about your sites and, with your permission, run code on them.
 
-## Installeren
+![Tinker with the result as a table](docs/screenshots/tinker.png)
+
+The interface is available in **English** (default) and **Dutch**; switch under **Settings → Language**.
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Autocomplete for the project's models, relations and scopes](docs/screenshots/autocomplete.png) | ![Comparing the same code on a local and a production site](docs/screenshots/compare.png) |
+| **Autocomplete** for the site's own models, relations and scopes | **Compare** the result of the same code on several sites |
+| ![Artisan with live output](docs/screenshots/artisan.png) | ![Script library with groups and parameters](docs/screenshots/scripts.png) |
+| **Artisan** with live, coloured output | **Scripts** in groups, with typed parameters |
+| ![Live logs with levels and stack traces](docs/screenshots/logs.png) | ![Servers and sites](docs/screenshots/servers.png) |
+| **Live logs** with level filter and stack traces | **Servers & sites**, here a Ploi server reached via the SSH agent |
+
+<details>
+<summary>Dark theme</summary>
+
+![Tinker in the dark theme](docs/screenshots/tinker-dark.png)
+
+</details>
+
+## Installation
 
 ### macOS (Apple Silicon)
 
-1. Download de nieuwste `Vonk-<versie>-arm64.dmg` via [Releases](https://github.com/getpolder/vonk/releases). De repository is privé, dus je moet ingelogd zijn op GitHub met toegang tot `getpolder/vonk`. Met de GitHub CLI gaat het in één keer:
+1. Download the latest `Vonk-<version>-arm64.dmg` from [Releases](https://github.com/getpolder/vonk/releases). The repository is private, so you need to be signed in to GitHub with access to `getpolder/vonk`. With the GitHub CLI it is a single command:
 
    ```bash
    gh release download --repo getpolder/vonk --pattern '*.dmg' --dir ~/Downloads
    ```
 
-2. Open de `.dmg` en sleep **Vonk** naar **Programma's**.
-3. Open Vonk de eerste keer. De app is ondertekend, maar niet genotariseerd door Apple. Heb je hem via de browser gedownload, dan meldt macOS dat de app "beschadigd is" of "niet kan worden geverifieerd". Haal dan eenmalig de quarantainemarkering weg:
+2. Open the `.dmg` and drag **Vonk** to **Applications**.
+3. Open Vonk for the first time. The app is signed, but not notarized by Apple. If you downloaded it with a browser, macOS will say the app "is damaged" or "cannot be verified". Remove the quarantine flag once:
 
    ```bash
    xattr -dr com.apple.quarantine /Applications/Vonk.app
    ```
 
-   Je kunt ook in **Systeeminstellingen → Privacy en beveiliging** op **Toch openen** klikken. Heb je de app met `gh release download` gedownload, dan is deze stap meestal niet nodig.
+   You can also click **Open Anyway** in **System Settings → Privacy & Security**. If you downloaded the app with `gh release download`, this step is usually not needed.
 
-Vonk werkt nog niet automatisch bij. Voor een nieuwe versie herhaal je de stappen hierboven; je servers, sites en scripts blijven bewaard in `~/Library/Application Support/Vonk`.
+Vonk does not update itself yet. For a new version, repeat the steps above; your servers, sites and scripts are kept in `~/Library/Application Support/Vonk`.
 
-**SSH-agent:** Vonk gebruikt dezelfde agent als `ssh`. Een `IdentityAgent` in `~/.ssh/config` (bijvoorbeeld van 1Password) gaat voor `SSH_AUTH_SOCK`.
+**SSH agent:** Vonk uses the same agent as `ssh`. An `IdentityAgent` in `~/.ssh/config` (for example from 1Password) takes precedence over `SSH_AUTH_SOCK`.
 
-### Intel-Mac, Windows en Linux
+### Intel Mac, Windows and Linux
 
-Daarvoor is nog geen kant-en-klare download. Bouw de app zelf (zie [Ontwikkelen](#ontwikkelen)):
+There is no ready-made download for these yet. Build the app yourself (see [Development](#development)):
 
 ```bash
 npm install
-npm run dist       # installer voor je eigen platform in dist/
+npm run dist       # installer for your own platform in dist/
 ```
 
-### Een release maken
+### Making a release
 
 ```bash
-# versie ophogen in package.json, committen en pushen, daarna:
-npm run dist:mac   # dist/Vonk-<versie>-arm64.dmg en -mac.zip
-gh release create v<versie> dist/Vonk-*-arm64.dmg dist/Vonk-*-arm64-mac.zip --title "Vonk <versie>" --generate-notes
+# bump the version in package.json, commit and push, then:
+npm run dist:mac   # dist/Vonk-<version>-arm64.dmg and -mac.zip
+gh release create v<version> dist/Vonk-*-arm64.dmg dist/Vonk-*-arm64-mac.zip --title "Vonk <version>" --generate-notes
 ```
 
-## Functies
+## Features
 
-- **Tinker-editor**: Monaco-editor met PHP-highlighting. `Cmd/Ctrl+Enter` voert uit (of alleen de selectie). De laatste expressie wordt teruggegeven, zoals bij tinker. Korte modelnamen (`User::count()`) werken. Elke `dump()` verschijnt als los blok met het regelnummer (klik om naar die regel te gaan), `dd()` stopt netjes, en regels met output krijgen een markering in de editor. Daarnaast JSON, output en uitgevoerde queries; resultaten naast of onder de editor; Laravel- en PHP-versie van de laatste uitvoering in de statusbalk.
-  - **Tabbladen**: meerdere kladblokken naast elkaar, elk met eigen code, eigen sites en eigen resultaat (`Cmd/Ctrl+T` voor een nieuw tabblad, dubbelklik om te hernoemen, middelklik om te sluiten; tabbladen met dezelfde naam krijgen een volgnummer). Tabbladen blijven bewaard; "Tinker op site" vanuit Servers of het zoekvenster opent het tabblad van die site of maakt er een.
-  - **Autocomplete voor je project**: Vonk leest de Eloquent-modellen van de site (kolommen, relaties, scopes) en vult ze aan in ketens als `User::where('…`, `$user->posts()->published()->` en `->with('…`. Het schema wordt per site bewaard en dagelijks ververst (of via ⋯ → Autocomplete verversen).
-  - **Tabel**: collecties en arrays van modellen ook als sorteerbare tabel (kopiëren als TSV).
-  - **Rollback**: draai alles in een databasetransactie die na afloop wordt teruggedraaid. Per site instelbaar: *standaard uit*, *standaard aan* (standaard voor productie) of *altijd*; bij *altijd* kan ook een agent het niet uitzetten. Let op: mails, queues, cache en bestanden worden niet teruggedraaid.
-  - **Meerdere sites tegelijk**: dezelfde code op bv. alle productiesites, met **Vergelijken**: de uitkomsten per veld naast elkaar, verschillen gemarkeerd.
-- **Artisan**: `php artisan …` op een site met live uitvoer in kleur (tabellen op de juiste breedte), aanvullen van commando's en opties uit `artisan list` van die site (`Tab`), de syntax van het gekozen commando, recente commando's per site (`↑`) en stoppen met `Ctrl+C` of de knop. Op productie vraagt Vonk bevestiging voor alles wat niet alleen leest; commando's als `migrate:fresh` of `db:wipe` altijd buiten lokale sites. Te openen via de zijbalk, `Cmd/Ctrl+K` → *Artisan op site*, of het menu van een site bij Servers.
-- **Servers & sites**: SSH-verbindingen opslaan (agent, private key of wachtwoord), importeren uit `~/.ssh/config`, jump hosts, en per server meerdere Laravel-projecten.
-- **Snel verbinden**: ingebouwde terminal (xterm.js) per server, of openen in je eigen terminal-app, of het `ssh`-commando kopiëren.
-- **Scripts**: bibliotheek van shell- en tinker-snippets die je op één of meer servers/sites tegelijk uitvoert.
-  - **Groepen**: geef een script een groep (veld rechtsboven, met suggesties), of sleep het naar een andere groep. Groepen klap je in (onthouden), hernoem je met dubbelklik, en met `+` maak je direct een script in die groep. Zoeken doorzoekt ook groepsnamen; `list_snippets` geeft de groep mee en kan erop filteren.
-  - **Parameters**: `{{user_id:int}}`, `{{naam}}` of `{{limit:int=10}}` in een script; bij uitvoeren vraagt Vonk de waarden (de laatst gebruikte worden onthouden). Tekst wordt veilig gequote ingevoegd (shell of PHP), `int` wordt gecontroleerd. Agents geven ze mee als `params` bij `run_snippet`.
-- **Live logs**: volg `storage/logs/*.log` van een site, lokaal of via SSH (alleen de nieuwe bytes worden opgehaald), met filter op niveau, zoeken en uitklapbare stacktraces.
-- **Activiteitenlog**: alles wat jij en agents uitvoeren, met resultaat.
-- **MCP-server** (Streamable HTTP op `127.0.0.1:7811/mcp`) met rechten per server en site.
-- **Licht en donker thema**: volgt standaard het systeem; wisselen via Instellingen of de knop rechtsonder.
-- **Snel navigeren**: `Cmd/Ctrl+K` opent het zoekvenster (verbinden, tinker op een site, scripts, pagina's), `Ctrl+1…9` springt naar een pagina, `Cmd/Ctrl+B` klapt de zijbalk in tot alleen iconen (onthouden tussen sessies), `Cmd/Ctrl+S` slaat een script op.
+- **Tinker editor**: Monaco editor with PHP highlighting. `Cmd/Ctrl+Enter` runs the code (or only the selection). The last expression is returned, as in Tinker. Short model names (`User::count()`) work. Every `dump()` appears as a separate block with its line number (click to jump to that line), `dd()` stops cleanly, and lines with output get a marker in the editor. You also get JSON, raw output and the executed queries; results beside or below the editor; the Laravel and PHP version of the last run in the status bar.
+  - **Tabs**: several scratchpads side by side, each with its own code, sites and result (`Cmd/Ctrl+T` for a new tab, double-click to rename, middle-click to close; tabs with the same name get a number). Tabs are kept between sessions; "Tinker on site" from Servers or the command palette opens that site's tab or creates one.
+  - **Autocomplete for your project**: Vonk reads the site's Eloquent models (columns, relations, scopes) and completes them in chains such as `User::where('…`, `$user->posts()->published()->` and `->with('…`. The schema is stored per site and refreshed daily (or via ⋯ → Refresh autocomplete).
+  - **Table**: collections and arrays of models can also be shown as a sortable table (copy as TSV).
+  - **Rollback**: run everything inside a database transaction that is rolled back afterwards. Configurable per site: *off by default*, *on by default* (the default for production) or *always*; with *always*, an agent cannot turn it off either. Note: mail, queues, cache and files are not rolled back.
+  - **Several sites at once**: run the same code on, say, all production sites, and use **Compare** to see the results field by field, with differences highlighted.
+- **Artisan**: `php artisan …` on a site with live, coloured output (tables at the right width), completion of commands and options from that site's `artisan list` (`Tab`), the syntax of the chosen command, recent commands per site (`↑`), and stopping with `Ctrl+C` or the button. On production Vonk asks for confirmation for anything that does more than read; commands such as `migrate:fresh` or `db:wipe` always need confirmation outside local sites. Open it from the sidebar, `Cmd/Ctrl+K` → *Artisan on site*, or a site's menu under Servers.
+- **Servers & sites**: save SSH connections (agent, private key or password), import from `~/.ssh/config`, jump hosts, and several Laravel projects per server.
+- **Quick connect**: a built-in terminal (xterm.js) per server, or open it in your own terminal app, or copy the `ssh` command.
+- **Scripts**: a library of shell and Tinker snippets that you run on one or more servers/sites at once.
+  - **Groups**: give a script a group (field at the top right, with suggestions), or drag it to another group. Groups can be collapsed (remembered), renamed with a double-click, and `+` creates a script directly in that group. Search also matches group names; `list_snippets` returns the group and can filter on it.
+  - **Parameters**: `{{user_id:int}}`, `{{name}}` or `{{limit:int=10}}` in a script; when you run it, Vonk asks for the values (the last ones used are remembered). Text is inserted safely quoted (shell or PHP), `int` is validated. Agents pass them as `params` to `run_snippet`.
+- **Live logs**: follow a site's `storage/logs/*.log`, locally or over SSH (only new bytes are fetched), with a level filter, search and expandable stack traces.
+- **Activity log**: everything you and your agents run, with the result.
+- **MCP server** (Streamable HTTP on `127.0.0.1:7811/mcp`) with permissions per server and site.
+- **Light and dark theme**: follows the system by default; switch in Settings or with the button at the bottom right.
+- **Languages**: English and Dutch, switchable in Settings without restarting.
+- **Fast navigation**: `Cmd/Ctrl+K` opens the command palette (connect, Tinker on a site, scripts, pages), `Ctrl+1…9` jumps to a page, `Cmd/Ctrl+B` collapses the sidebar to icons only (remembered between sessions), `Cmd/Ctrl+S` saves a script.
 
 ## MCP
 
-Koppel een agent via de pagina **Agents** in de app; daar staan de kant-en-klare configuraties met je token. Voor Claude Code:
+Connect an agent on the **Agents** page in the app; it has ready-made configurations with your token. For Claude Code:
 
 ```bash
 claude mcp add --transport http vonk http://127.0.0.1:7811/mcp --header "Authorization: Bearer <token>"
@@ -72,76 +95,81 @@ claude mcp add --transport http vonk http://127.0.0.1:7811/mcp --header "Authori
 
 ### Tools
 
-| Tool | Minimale toegang | Wat |
+| Tool | Minimum access | What |
 | --- | --- | --- |
-| `list_targets` | read | Servers en sites met hun rechten, omgeving en notities |
+| `list_targets` | read | Servers and sites with their permissions, environment and notes |
 | `laravel_about` | read | `php artisan about --json` |
-| `read_log` | read | Laatste regels van het nieuwste log in `storage/logs`, optioneel gefilterd |
-| `db_query` | read | Eén SELECT/SHOW/EXPLAIN/DESCRIBE/WITH in een read-only transactie die wordt teruggedraaid |
-| `artisan` | read / confirm | Read-only commando's (`route:list`, `migrate:status`, `about`, …) met leesrechten, de rest met confirm/full |
-| `run_tinker` | confirm | PHP in de Laravel-app, optioneel met `rollback` (afgedwongen bij sites met rollback *altijd*), op meerdere sites |
-| `run_command` | confirm | Shell-commando op servers of in projectmappen |
-| `list_snippets` / `run_snippet` | confirm | Scripts die je expliciet voor agents hebt vrijgegeven, met getypeerde `params` |
+| `read_log` | read | Last lines of the newest log in `storage/logs`, optionally filtered |
+| `db_query` | read | One SELECT/SHOW/EXPLAIN/DESCRIBE/WITH in a read-only transaction that is rolled back |
+| `artisan` | read / confirm | Read-only commands (`route:list`, `migrate:status`, `about`, …) with read access, everything else with confirm/full |
+| `run_tinker` | confirm | PHP inside the Laravel app, optionally with `rollback` (enforced on sites with rollback *always*), on several sites |
+| `run_command` | confirm | Shell command on servers or in project directories |
+| `list_snippets` / `run_snippet` | confirm | Scripts you explicitly made available to agents, with typed `params` |
 
-### Toegangsniveaus (per server en per site)
+### Access levels (per server and per site)
 
-- **off**: onzichtbaar voor agents.
-- **read**: alleen informatie ophalen; geen code of schrijvende commando's.
-- **confirm**: elke uitvoering verschijnt als dialoog in Vonk (met code, doel en omgeving); jij kiest toestaan of afwijzen. Na 3 minuten zonder antwoord wordt het afgewezen.
-- **full**: uitvoeren zonder te vragen.
+- **off**: invisible to agents.
+- **read**: only fetch information; no code or commands that write.
+- **confirm**: every run shows up as a dialog in Vonk (with the code, target and environment); you allow or deny it. Without an answer within 3 minutes, it is denied.
+- **full**: run without asking.
 
-Nieuwe servers en sites krijgen standaard `read`. Shell op je eigen computer is nooit beschikbaar via MCP.
+New servers and sites get `read` by default. A shell on your own computer is never available through MCP.
 
-## Beveiliging
+## Security
 
-- MCP luistert alleen op `127.0.0.1`, vereist een bearer token en weigert elk verzoek met een `Origin`-header (blokkeert browsers/DNS-rebinding).
-- Wachtwoorden en passphrases worden versleuteld met de keychain van het OS (Electron `safeStorage`). Is die er niet (sommige Linux-installaties), dan kun je alleen een SSH-agent of key zonder opgeslagen passphrase gebruiken.
-- Host keys worden bij de eerste verbinding onthouden (trust on first use). Verandert de key, dan weigert Vonk de verbinding tot je de nieuwe key expliciet vertrouwt.
-- Gegevens staan in de userData-map van de app (`vonk/data.json`, `secrets.json`, `activity.json`, met bestandsrechten 0600).
+- MCP only listens on `127.0.0.1`, requires a bearer token and rejects every request with an `Origin` header (blocks browsers and DNS rebinding).
+- Passwords and passphrases are encrypted with the OS keychain (Electron `safeStorage`). If there is none (some Linux installations), you can only use an SSH agent or a key without a stored passphrase.
+- Host keys are remembered on the first connection (trust on first use). If the key changes, Vonk refuses the connection until you explicitly trust the new key.
+- Data is stored in the app's userData directory (`vonk/data.json`, `secrets.json`, `activity.json`, with file permissions 0600).
 
-## Hoe tinker werkt
+## How Tinker works
 
-Vonk stuurt een klein PHP-script (`src/main/laravel/runner.php`) via stdin naar `php` in de projectmap, lokaal of via SSH. Er hoeft niets op de server geïnstalleerd te worden. Het script boot de app via `vendor/autoload.php` en `bootstrap/app.php`, voert je code uit met `eval`, en stuurt één JSON-resultaat terug tussen markers. Het gebruikt Symfony VarDumper voor de dump als die er is.
+Vonk sends a small PHP script (`src/main/laravel/runner.php`) via stdin to `php` in the project directory, locally or over SSH. Nothing needs to be installed on the server. The script boots the app via `vendor/autoload.php` and `bootstrap/app.php`, runs your code with `eval`, and returns a single JSON result between markers. It uses Symfony VarDumper for the dump when available.
 
-## Ontwikkelen
+## Development
 
 ```bash
 npm install
-npm run dev        # app starten met hot reload
+npm run dev        # start the app with hot reload
 npm run typecheck
-npm test           # unit tests; integratietests draaien met de variabelen hieronder
-npm run dist       # installers bouwen in dist/
-npm run dist:mac   # alleen macOS Apple Silicon (dmg + zip)
+npm test           # unit tests; integration tests run with the variables below
+npm run dist       # build installers in dist/
+npm run dist:mac   # macOS Apple Silicon only (dmg + zip)
 ```
 
-Integratietests tegen een echte Laravel-app en SSH-server:
+Integration tests against a real Laravel app and SSH server:
 
 ```bash
-VONK_TEST_LARAVEL=/pad/naar/laravel-app \
+VONK_TEST_LARAVEL=/path/to/laravel-app \
 VONK_TEST_SSH_PORT=22 VONK_TEST_SSH_KEY=~/.ssh/id_ed25519 VONK_TEST_SSH_USER=$USER \
 npm test
 ```
 
-### Structuur
+### Translations
+
+The source strings are English and are wrapped in `t('…')` (or `tn(n, one, other)` for plurals); placeholders use `{name}`. The Dutch translations live in `src/shared/i18n/nl/*.ts`. `tests/i18n.test.ts` checks that every string in `src/` has a Dutch translation with the same placeholders. Text meant for agents (MCP tool descriptions and errors) stays English and is not translated.
+
+### Structure
 
 ```
-src/main/            Electron main-proces
-  index.ts           venster, IPC, goedkeuringen, terminals
-  store.ts           JSON-opslag + versleutelde secrets + activiteitenlog
-  executor.ts        uitvoeren lokaal/SSH, op meerdere doelen tegelijk
-  ssh/pool.ts        ssh2-verbindingen, host key-check, jump hosts
-  ssh/sshConfig.ts   ~/.ssh/config-import
-  laravel/runner.php het PHP-script dat tinker-code uitvoert
-  mcp/server.ts      MCP-server, tools en toegangscontrole
-src/preload/         veilige brug naar de renderer (contextIsolation, sandbox)
-src/renderer/        React-UI (Monaco, xterm.js); views/ per pagina, ui.tsx met gedeelde bouwstenen, styles.css met thema-tokens
-src/shared/          gedeelde types
-tests/               vitest (unit + integratie)
+src/main/            Electron main process
+  index.ts           window, IPC, approvals, terminals
+  store.ts           JSON storage + encrypted secrets + activity log
+  executor.ts        running locally/over SSH, on several targets at once
+  ssh/pool.ts        ssh2 connections, host key check, jump hosts
+  ssh/sshConfig.ts   ~/.ssh/config import
+  laravel/runner.php the PHP script that runs Tinker code
+  mcp/server.ts      MCP server, tools and access control
+src/preload/         safe bridge to the renderer (contextIsolation, sandbox)
+src/renderer/        React UI (Monaco, xterm.js); views/ per page, ui.tsx with shared building blocks, styles.css with theme tokens
+src/shared/          shared types and i18n (src/shared/i18n)
+tests/               vitest (unit + integration)
+docs/screenshots/    screenshots for this README
 ```
 
-## Bekende beperkingen / volgende stappen
+## Known limitations / next steps
 
-- Lokale sites op Windows: tinker werkt, maar `read_log` gebruikt POSIX-tools (`ls`, `tail`).
-- Nog geen lokale terminal (alleen SSH); daarvoor is `node-pty` nodig.
-- De macOS-build is ad-hoc ondertekend maar niet genotariseerd (daarvoor is een Developer ID-certificaat nodig), en er is nog geen automatische update.
-- Ideeën: autocomplete op basis van de modellen van een site, resultaten als tabel, Docker/Sail-sites, geplande scripts, export/import van servers.
+- Local sites on Windows: Tinker works, but `read_log` uses POSIX tools (`ls`, `tail`).
+- No local terminal yet (SSH only); that needs `node-pty`.
+- The macOS build is ad-hoc signed but not notarized (that needs a Developer ID certificate), and there is no automatic update yet.
+- Ideas: Docker/Sail sites, scheduled scripts, export/import of servers.

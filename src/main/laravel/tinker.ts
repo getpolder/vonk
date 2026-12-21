@@ -1,4 +1,5 @@
 import runnerSource from './runner.php?raw'
+import { t } from '@shared/i18n'
 import type { ExecResult, TinkerOptions, TinkerResult } from '@shared/types'
 
 export interface TinkerPayload extends TinkerOptions {
@@ -27,7 +28,7 @@ export function parseRunnerOutput(exec: ExecResult): TinkerResult {
         class: 'VonkRunnerError',
         message:
           exec.stderr.trim() ||
-          `Geen resultaat van de runner ontvangen (exitcode ${exec.exitCode ?? 'onbekend'})`,
+          t('No result received from the runner (exit code {code})', { code: exec.exitCode ?? t('unknown') }),
         file: '',
         line: 0,
         trace: ''

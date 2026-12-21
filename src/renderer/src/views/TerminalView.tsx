@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { StateSnapshot } from '@shared/api'
 import { useTheme, type EffectiveTheme } from '../theme'
 import { Empty, Popover } from '../ui'
+import { t } from '@shared/i18n'
 
 export interface TerminalTab {
   key: string
@@ -55,14 +56,14 @@ export function TerminalPane({ tab, active, onStatus }: { tab: TerminalTab; acti
     term.loadAddon(fit)
     term.open(ref.current!)
     fit.fit()
-    term.writeln(`\x1b[90mVerbinden met ${tab.title}…\x1b[0m`)
+    term.writeln(`\x1b[90m${t('Connecting to {name}…', { name: tab.title })}\x1b[0m`)
 
     let id: string | null = null
     let disposed = false
     const offData = window.vonk.on('terminal-data', (m) => m.id === id && term.write(m.data))
     const offExit = window.vonk.on('terminal-exit', (m) => {
       if (m.id !== id) return
-      term.writeln('\r\n\x1b[90m[verbinding gesloten]\x1b[0m')
+      term.writeln(`\r\n\x1b[90m[${t('connection closed')}]\x1b[0m`)
       statusRef.current(false)
     })
     window.vonk
@@ -129,29 +130,29 @@ export function TerminalView(props: {
     <div style={{ display: props.visible ? 'flex' : 'none', flexDirection: 'column', flex: 1, minHeight: 0 }}>
       {props.tabs.length > 0 && (
         <div className="term-tabs">
-          {props.tabs.map((t) => (
-            <div key={t.key} className={`term-tab ${t.key === props.active ? 'active' : ''}`} onClick={() => props.onActivate(t.key)}>
-              <span className={`dot ${connected[t.key] ? 'ok' : ''}`} />
-              {t.title}
+          {props.tabs.map((tb) => (
+            <div key={tb.key} className={`term-tab ${tb.key === props.active ? 'active' : ''}`} onClick={() => props.onActivate(tb.key)}>
+              <span className={`dot ${connected[tb.key] ? 'ok' : ''}`} />
+              {tb.title}
               <button
                 className="btn icon sm ghost"
                 style={{ width: 20, height: 20 }}
-                title="Sluiten"
+                title={t('Close')}
                 onClick={(e) => {
                   e.stopPropagation()
-                  props.onClose(t.key)
+                  props.onClose(tb.key)
                 }}
               >
                 <X size={12} />
               </button>
             </div>
           ))}
-          <button ref={plus} className="btn icon sm ghost" title="Nieuwe sessie" style={{ alignSelf: 'center', marginLeft: 4 }} onClick={() => setPicker(!picker)}>
+          <button ref={plus} className="btn icon sm ghost" title={t('New session')} style={{ alignSelf: 'center', marginLeft: 4 }} onClick={() => setPicker(!picker)}>
             <Plus />
           </button>
           <Popover anchor={plus} open={picker} onClose={closePicker}>
             <div className="menu">
-              <div className="menu-label">Verbinden met</div>
+              <div className="menu-label">{t('Connect to')}</div>
               {servers.map((s) => (
                 <button key={s.id} className="menu-item" onClick={() => (closePicker(), props.onOpen(s.id))}>
                   <ServerIcon /> {s.name}
@@ -162,7 +163,7 @@ export function TerminalView(props: {
         </div>
       )}
       {!props.tabs.length && (
-        <Empty icon={<SquareTerminal />} title="Geen open sessies">
+        <Empty icon={<SquareTerminal />} title={t('No open sessions')}>
           {servers.length ? (
             <span className="col" style={{ alignItems: 'center', marginTop: 8 }}>
               <span className="row wrap" style={{ justifyContent: 'center' }}>
@@ -174,7 +175,7 @@ export function TerminalView(props: {
               </span>
             </span>
           ) : (
-            'Voeg eerst een server toe onder Servers.'
+            t('Add a server under Servers first.')
           )}
         </Empty>
       )}

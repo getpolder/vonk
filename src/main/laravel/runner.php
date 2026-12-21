@@ -79,7 +79,7 @@ register_shutdown_function(function () {
         __vonk_emit(__vonk_base(['exited' => true]));
     } else {
         __vonk_emit(__vonk_base(['ok' => false, 'error' => [
-            'class' => 'Exit', 'message' => 'Script beëindigd met exit/die', 'file' => '', 'line' => 0, 'trace' => '',
+            'class' => 'Exit', 'message' => 'Script ended with exit/die', 'file' => '', 'line' => 0, 'trace' => '',
         ]]));
     }
 });
@@ -269,7 +269,7 @@ try {
     define('LARAVEL_START', microtime(true));
     $__vonkBase = getcwd();
     if (!file_exists($__vonkBase . '/vendor/autoload.php') || !file_exists($__vonkBase . '/bootstrap/app.php')) {
-        throw new RuntimeException("Geen Laravel-project gevonden in {$__vonkBase} (vendor/autoload.php of bootstrap/app.php ontbreekt)");
+        throw new RuntimeException("No Laravel project found in {$__vonkBase} (vendor/autoload.php or bootstrap/app.php is missing)");
     }
     require $__vonkBase . '/vendor/autoload.php';
     $app = require_once $__vonkBase . '/bootstrap/app.php';

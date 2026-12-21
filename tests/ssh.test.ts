@@ -67,7 +67,7 @@ describe.skipIf(!PORT)('SSH', () => {
     expect(r.error).toBeNull()
     expect(r.json).toMatch(/^\d+\./)
     const log = await env.executor.tailLog({ serverId: server.id, siteId: site.id }, 5)
-    expect(log.exitCode === 0 || log.stderr.includes('Geen logbestanden')).toBe(true)
+    expect(log.exitCode === 0 || log.stderr.includes('No log files')).toBe(true)
   })
 
   it.skipIf(!LARAVEL_PATH)('streamt artisan via SSH en breekt het proces echt af', async () => {

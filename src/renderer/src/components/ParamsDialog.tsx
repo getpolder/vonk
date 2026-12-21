@@ -1,6 +1,7 @@
 import { Braces, Play } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import type { ScriptParam } from '@shared/params'
+import { t, tn } from '@shared/i18n'
 import { Dialog, Field } from '../ui'
 
 /** Vraagt de waarden voor {{parameters}} in een script; onthoudt de laatst gebruikte per script. */
@@ -25,18 +26,23 @@ export function ParamsDialog(props: {
   }
   return (
     <Dialog
-      title="Parameters invullen"
-      description={`“${props.scriptName || 'Naamloos script'}” heeft ${props.params.length} parameter${props.params.length > 1 ? 's' : ''}. Waarden worden veilig gequote ingevoegd.`}
+      title={t('Fill in parameters')}
+      description={tn(
+        props.params.length,
+        '“{name}” has {n} parameter. Values are inserted safely quoted.',
+        '“{name}” has {n} parameters. Values are inserted safely quoted.',
+        { name: props.scriptName || t('Untitled script') }
+      )}
       icon={<Braces />}
       size="narrow"
       onClose={props.onClose}
       footer={
         <>
           <button type="button" className="btn" onClick={props.onClose}>
-            Annuleren
+            {t('Cancel')}
           </button>
           <button type="submit" form="params-form" className="btn primary" disabled={!!invalid}>
-            <Play /> Uitvoeren
+            <Play /> {t('Run')}
           </button>
         </>
       }
@@ -51,8 +57,11 @@ export function ParamsDialog(props: {
               label={p.name}
               hint={
                 bad
-                  ? 'Moet een geheel getal zijn'
-                  : [p.type === 'int' ? 'geheel getal' : 'tekst', p.default !== undefined ? `standaard: ${p.default || '(leeg)'}` : 'verplicht'].join(' · ')
+                  ? t('Must be a whole number')
+                  : [
+                      p.type === 'int' ? t('whole number') : t('text'),
+                      p.default !== undefined ? t('default: {value}', { value: p.default || t('(empty)') }) : t('required')
+                    ].join(' · ')
               }
             >
               <input

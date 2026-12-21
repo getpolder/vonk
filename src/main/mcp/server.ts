@@ -1,3 +1,4 @@
+import { t } from '@shared/i18n'
 import { applyParams, parseParams } from '@shared/params'
 import { randomUUID, timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from 'node:http'
@@ -23,7 +24,7 @@ export type Approver = (req: Omit<ApprovalRequest, 'id'>) => Promise<boolean>
 const MAX_TEXT = 60_000
 
 function clip(text: string, max = MAX_TEXT): string {
-  return text.length > max ? `${text.slice(0, max)}\n… [${text.length - max} tekens afgekapt]` : text
+  return text.length > max ? `${text.slice(0, max)}\n… [${text.length - max} characters truncated]` : text
 }
 
 function textResult(value: unknown, isError = false) {
@@ -92,7 +93,7 @@ export class McpHost {
         this.setStatus({
           running: false,
           url: null,
-          error: err.code === 'EADDRINUSE' ? `Poort ${port} is al in gebruik` : err.message
+          error: err.code === 'EADDRINUSE' ? t('Port {port} is already in use', { port }) : err.message
         })
         resolve()
       })
@@ -136,7 +137,7 @@ export class McpHost {
     }
     if (!this.authorized(req)) {
       res.writeHead(401, { 'content-type': 'application/json', 'www-authenticate': 'Bearer' })
-      res.end(JSON.stringify({ error: 'Ongeldige of ontbrekende bearer token' }))
+      res.end(JSON.stringify({ error: 'Invalid or missing bearer token' }))
       return
     }
 
@@ -166,11 +167,11 @@ export class McpHost {
     if (!entry) {
       if (req.method !== 'POST' || !isInitializeRequest(body)) {
         res.writeHead(400, { 'content-type': 'application/json' })
-        res.end(JSON.stringify({ jsonrpc: '2.0', error: { code: -32000, message: 'Geen geldige sessie' }, id: null }))
+        res.end(JSON.stringify({ jsonrpc: '2.0', error: { code: -32000, message: 'No valid session' }, id: null }))
         return
       }
       const clientName =
-        (body as { params?: { clientInfo?: { name?: string } } }).params?.clientInfo?.name ?? 'onbekende agent'
+        (body as { params?: { clientInfo?: { name?: string } } }).params?.clientInfo?.name ?? t('unknown agent')
       const holder = { client: clientName }
       const transport: StreamableHTTPServerTransport = new StreamableHTTPServerTransport({
         sessionIdGenerator: () => randomUUID(),
@@ -200,7 +201,7 @@ export class McpHost {
       sites.find((s) => s.id === ref) ??
       sites.find((s) => s.name.toLowerCase() === needle) ??
       sites.filter((s) => s.name.toLowerCase().includes(needle)).at(0)
-    if (!site || site.mcpAccess === 'off') throw new Error(`Site "${ref}" niet gevonden. Gebruik list_targets.`)
+    if (!site || site.mcpAccess === 'off') throw new Error(`Site "${ref}" not found. Use list_targets.`)
     return site
   }
 
@@ -209,7 +210,7 @@ export class McpHost {
     const server =
       this.store.all.servers.find((s) => s.id === ref) ??
       this.store.all.servers.find((s) => s.name.toLowerCase() === needle || s.host.toLowerCase() === needle)
-    if (!server || server.mcpAccess === 'off') throw new Error(`Server "${ref}" niet gevonden. Gebruik list_targets.`)
+    if (!server || server.mcpAccess === 'off') throw new Error(`Server "${ref}" not found. Use list_targets.`)
     return server.id
   }
 
@@ -251,11 +252,11 @@ export class McpHost {
         targetLabel: tooLow.map((t) => this.label(t)).join(', '),
         detail: body,
         status: 'denied',
-        summary: 'Onvoldoende MCP-rechten'
+        summary: t('Insufficient MCP permissions')
       })
       throw new Error(
-        `Geen toestemming: ${names}. Voor deze actie is minimaal "${level === 'read' ? 'read' : 'confirm'}" nodig. ` +
-          'De gebruiker kan dit aanpassen in Vonk.'
+        `Permission denied: ${names}. This action requires at least "${level === 'read' ? 'read' : 'confirm'}". ` +
+          'The user can change this in Vonk.'
       )
     }
     if (level === 'execute' && targets.some((t) => this.accessOf(t) === 'confirm')) {
@@ -276,9 +277,9 @@ export class McpHost {
           targetLabel: targets.map((t) => this.label(t)).join(', '),
           detail: body,
           status: 'denied',
-          summary: 'Afgewezen door gebruiker'
+          summary: t('Rejected by user')
         })
-        throw new Error('De gebruiker heeft deze actie afgewezen.')
+        throw new Error('The user rejected this action.')
       }
     }
   }
@@ -302,7 +303,7 @@ export class McpHost {
       targets.push({ serverId: site.serverId, siteId: site.id })
     }
     for (const s of servers ?? []) targets.push({ serverId: this.findServerId(s) })
-    if (!targets.length) throw new Error('Geef minstens één site of server op.')
+    if (!targets.length) throw new Error('Specify at least one site or server.')
     return targets
   }
 
@@ -315,21 +316,21 @@ export class McpHost {
       { name: 'vonk', version: '0.1.0' },
       {
         instructions:
-          'Vonk geeft toegang tot Laravel-sites en servers van de gebruiker. Begin met list_targets om te zien welke ' +
-          'sites en servers er zijn en welke rechten je hebt (read = alleen lezen, confirm = gebruiker moet elke ' +
-          'uitvoering goedkeuren, full = vrij uitvoeren). Verzamel eerst informatie met laravel_about, read_log, ' +
-          'db_query en read-only artisan-commando\'s voordat je code uitvoert. Gebruik bij run_tinker rollback=true ' +
-          'wanneer je alleen iets wilt proberen. Wees extra voorzichtig met sites waarvan environment "production" is.'
+          "Vonk gives access to the user's Laravel sites and servers. Start with list_targets to see which " +
+          'sites and servers exist and what permissions you have (read = read only, confirm = the user must approve ' +
+          'every execution, full = run freely). Gather information first with laravel_about, read_log, ' +
+          'db_query and read-only artisan commands before running code. Use rollback=true with run_tinker ' +
+          'when you only want to try something. Be extra careful with sites whose environment is "production".'
       }
     )
 
-    const siteArg = z.string().describe('Site-id of -naam (zie list_targets)')
+    const siteArg = z.string().describe('Site id or name (see list_targets)')
 
     server.registerTool(
       'list_targets',
       {
-        title: 'Sites en servers',
-        description: 'Toont alle servers en Laravel-sites die beschikbaar zijn voor agents, met hun MCP-rechten.',
+        title: 'Sites and servers',
+        description: 'Lists all servers and Laravel sites available to agents, with their MCP permissions.',
         inputSchema: {},
         annotations: { readOnlyHint: true }
       },
@@ -343,11 +344,11 @@ export class McpHost {
           sites: visibleSites.map((s) => ({
             id: s.id,
             name: s.name,
-            server: s.serverId === LOCAL_SERVER_ID ? 'lokaal' : this.store.getServer(s.serverId)?.name,
+            server: s.serverId === LOCAL_SERVER_ID ? 'local' : this.store.getServer(s.serverId)?.name,
             path: s.path,
             environment: s.environment,
             access: s.mcpAccess,
-            rollback: rollbackPolicy(s) === 'enforce' ? 'altijd (afgedwongen)' : undefined,
+            rollback: rollbackPolicy(s) === 'enforce' ? 'always (enforced)' : undefined,
             notes: s.notes
           }))
         })
@@ -357,9 +358,9 @@ export class McpHost {
     server.registerTool(
       'laravel_about',
       {
-        title: 'Laravel-info',
+        title: 'Laravel info',
         description:
-          'Geeft versies (PHP, Laravel), omgeving, drivers (cache, queue, database, mail) en cache-status van een site (php artisan about).',
+          'Returns versions (PHP, Laravel), environment, drivers (cache, queue, database, mail) and cache status of a site (php artisan about).',
         inputSchema: { site: siteArg },
         annotations: { readOnlyHint: true }
       },
@@ -380,12 +381,12 @@ export class McpHost {
     server.registerTool(
       'read_log',
       {
-        title: 'Log lezen',
-        description: 'Leest de laatste regels van het nieuwste logbestand in storage/logs, optioneel gefilterd.',
+        title: 'Read log',
+        description: 'Reads the last lines of the newest log file in storage/logs, optionally filtered.',
         inputSchema: {
           site: siteArg,
-          lines: z.number().int().min(1).max(5000).default(200).describe('Aantal regels vanaf het eind'),
-          grep: z.string().optional().describe('Alleen regels die deze tekst bevatten (hoofdletterongevoelig)')
+          lines: z.number().int().min(1).max(5000).default(200).describe('Number of lines from the end'),
+          grep: z.string().optional().describe('Only lines containing this text (case-insensitive)')
         },
         annotations: { readOnlyHint: true }
       },
@@ -395,23 +396,23 @@ export class McpHost {
         await this.guard(clientName(), target, 'read', 'read_log', detail, 'shell')
         const r = await this.executor.tailLog(target[0], lines, grep)
         this.log(clientName(), 'read_log', target, detail, r.exitCode === 0 || r.exitCode === 1)
-        return textResult(r.stdout || r.stderr || '(leeg)', !r.stdout && r.exitCode !== 0)
+        return textResult(r.stdout || r.stderr || '(empty)', !r.stdout && r.exitCode !== 0)
       }
     )
 
     server.registerTool(
       'db_query',
       {
-        title: 'Database lezen',
+        title: 'Read database',
         description:
-          'Voert een read-only SQL-query (SELECT/SHOW/EXPLAIN/DESCRIBE/WITH) uit via de databaseverbinding van de site. ' +
-          'Draait in een read-only transactie die wordt teruggedraaid. Gebruik ? placeholders met bindings.',
+          "Runs a read-only SQL query (SELECT/SHOW/EXPLAIN/DESCRIBE/WITH) through the site's database connection. " +
+          'Runs in a read-only transaction that is rolled back. Use ? placeholders with bindings.',
         inputSchema: {
           site: siteArg,
-          sql: z.string().describe('Eén SQL-statement, zonder puntkomma'),
+          sql: z.string().describe('A single SQL statement, without a semicolon'),
           bindings: z.array(z.union([z.string(), z.number(), z.boolean(), z.null()])).default([]),
-          connection: z.string().optional().describe('Naam van de databaseverbinding (standaard de default)'),
-          limit: z.number().int().min(1).max(1000).default(100).describe('Maximaal aantal rijen in het antwoord')
+          connection: z.string().optional().describe('Name of the database connection (defaults to the default connection)'),
+          limit: z.number().int().min(1).max(1000).default(100).describe('Maximum number of rows in the response')
         },
         annotations: { readOnlyHint: true }
       },
@@ -419,9 +420,9 @@ export class McpHost {
         const target = this.parseTargets([site])
         const trimmed = sql.trim().replace(/;\s*$/, '')
         if (!READ_ONLY_SQL.test(trimmed) || trimmed.includes(';'))
-          throw new Error('Alleen één SELECT/SHOW/EXPLAIN/DESCRIBE/WITH-statement is toegestaan.')
+          throw new Error('Only a single SELECT/SHOW/EXPLAIN/DESCRIBE/WITH statement is allowed.')
         if (/\b(insert|update|delete|drop|alter|truncate|create|replace|grant|revoke|into\s+outfile|into\s+dumpfile)\b/i.test(trimmed) && !/^\s*(explain|show|describe|desc)\b/i.test(trimmed))
-          throw new Error('De query bevat schrijfopdrachten; die zijn niet toegestaan via db_query.')
+          throw new Error('The query contains write statements; these are not allowed via db_query.')
         await this.guard(clientName(), target, 'read', 'db_query', trimmed, 'text')
         const payload = Buffer.from(JSON.stringify({ sql: trimmed, bindings, connection: connection ?? null })).toString('base64')
         const code = `
@@ -447,17 +448,17 @@ try {
     server.registerTool(
       'artisan',
       {
-        title: 'Artisan-commando',
+        title: 'Artisan command',
         description:
-          `Voert een artisan-commando uit op een site (zonder "php artisan" ervoor), bv. "route:list --json". ` +
-          `Met leesrechten mogen alleen: ${READ_ONLY_ARTISAN.join(', ')}. Andere commando's vereisen confirm/full.`,
-        inputSchema: { site: siteArg, command: z.string().describe('Bijvoorbeeld: migrate:status') },
+          `Runs an artisan command on a site (without "php artisan" in front), e.g. "route:list --json". ` +
+          `With read access only these are allowed: ${READ_ONLY_ARTISAN.join(', ')}. Other commands require confirm/full.`,
+        inputSchema: { site: siteArg, command: z.string().describe('For example: migrate:status') },
         annotations: { destructiveHint: true }
       },
       async ({ site, command }) => {
         const target = this.parseTargets([site])
         const cmd = command.trim().replace(/^(php\s+)?artisan\s+/, '')
-        if (/[;&|`$<>\n]/.test(cmd)) throw new Error('Shell-tekens zijn niet toegestaan in een artisan-commando.')
+        if (/[;&|`$<>\n]/.test(cmd)) throw new Error('Shell characters are not allowed in an artisan command.')
         const name = cmd.split(/\s+/)[0]
         const readOnly = READ_ONLY_ARTISAN.includes(name)
         await this.guard(clientName(), target, readOnly ? 'read' : 'execute', 'artisan', `php artisan ${cmd}`, 'shell')
@@ -470,17 +471,17 @@ try {
     server.registerTool(
       'run_tinker',
       {
-        title: 'PHP/Tinker uitvoeren',
+        title: 'Run PHP/Tinker',
         description:
-          'Voert PHP-code uit binnen de gebooteerde Laravel-applicatie (zoals tinker). De waarde van de laatste ' +
-          'expressie wordt teruggegeven (als JSON indien mogelijk). Korte modelnamen werken (User::count()). ' +
-          'Met rollback=true draait alles in een DB-transactie die wordt teruggedraaid; op sites met rollback ' +
-          '"altijd (afgedwongen)" gebeurt dat hoe dan ook. Meerdere sites tegelijk kan.',
+          'Runs PHP code inside the booted Laravel application (like tinker). The value of the last ' +
+          'expression is returned (as JSON if possible). Short model names work (User::count()). ' +
+          'With rollback=true everything runs in a DB transaction that is rolled back; on sites with rollback ' +
+          '"always (enforced)" this happens regardless. Multiple sites at once is possible.',
         inputSchema: {
-          sites: z.array(siteArg).min(1).describe('Eén of meer sites'),
-          code: z.string().describe('PHP-code zonder <?php'),
-          rollback: z.boolean().default(false).describe('Database-wijzigingen terugdraaien'),
-          collect_queries: z.boolean().default(false).describe('Uitgevoerde SQL-queries meesturen')
+          sites: z.array(siteArg).min(1).describe('One or more sites'),
+          code: z.string().describe('PHP code without <?php'),
+          rollback: z.boolean().default(false).describe('Roll back database changes'),
+          collect_queries: z.boolean().default(false).describe('Include the executed SQL queries')
         },
         annotations: { destructiveHint: true }
       },
@@ -507,13 +508,13 @@ try {
     server.registerTool(
       'run_command',
       {
-        title: 'Shell-commando uitvoeren',
+        title: 'Run shell command',
         description:
-          'Voert een shell-commando uit op één of meer servers en/of sites. Bij een site draait het in de projectmap.',
+          'Runs a shell command on one or more servers and/or sites. For a site it runs in the project directory.',
         inputSchema: {
           command: z.string(),
           sites: z.array(siteArg).optional(),
-          servers: z.array(z.string()).optional().describe('Server-id of -naam')
+          servers: z.array(z.string()).optional().describe('Server id or name')
         },
         annotations: { destructiveHint: true }
       },
@@ -537,9 +538,9 @@ try {
     server.registerTool(
       'list_snippets',
       {
-        title: 'Opgeslagen scripts',
-        description: 'Toont de opgeslagen scripts/snippets die agents mogen uitvoeren, met hun groep.',
-        inputSchema: { group: z.string().optional().describe('Alleen scripts uit deze groep (hoofdletterongevoelig)') },
+        title: 'Saved scripts',
+        description: 'Lists the saved scripts/snippets that agents may run, with their group.',
+        inputSchema: { group: z.string().optional().describe('Only scripts from this group (case-insensitive)') },
         annotations: { readOnlyHint: true }
       },
       async ({ group }) =>
@@ -561,16 +562,16 @@ try {
     server.registerTool(
       'run_snippet',
       {
-        title: 'Opgeslagen script uitvoeren',
+        title: 'Run saved script',
         description:
-          'Voert een opgeslagen snippet uit op één of meer doelen. Tinker-snippets vereisen sites. ' +
-          'Parameters ({{naam}} in het script, zie list_snippets) geef je mee in `params`; ze worden veilig gequote ingevoegd.',
+          'Runs a saved snippet on one or more targets. Tinker snippets require sites. ' +
+          'Pass parameters ({{name}} in the script, see list_snippets) in `params`; they are inserted safely quoted.',
         inputSchema: {
-          snippet: z.string().describe('Snippet-id of -naam'),
+          snippet: z.string().describe('Snippet id or name'),
           params: z
             .record(z.string(), z.union([z.string(), z.number()]))
             .optional()
-            .describe('Waarden voor de parameters van het script'),
+            .describe('Values for the script parameters'),
           sites: z.array(siteArg).optional(),
           servers: z.array(z.string()).optional()
         },
@@ -581,7 +582,7 @@ try {
         const s = this.store.all.snippets.find(
           (x) => x.mcpExposed && (x.id === snippet || x.name.toLowerCase() === needle)
         )
-        if (!s) throw new Error(`Snippet "${snippet}" niet gevonden of niet vrijgegeven voor agents.`)
+        if (!s) throw new Error(`Snippet "${snippet}" not found or not exposed to agents.`)
         const targets = this.parseTargets(sites, s.kind === 'tinker' ? undefined : servers)
         const body = applyParams(s.body, s.kind, params ?? {})
         await this.guard(clientName(), targets, 'execute', `snippet: ${s.name}`, body, s.kind === 'tinker' ? 'php' : 'shell')

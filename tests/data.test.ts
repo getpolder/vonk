@@ -23,7 +23,7 @@ describe('tabelweergave', () => {
 describe('vergelijken', () => {
   it('vlakt geneste waarden af', () => {
     expect([...flatten({ a: { b: 1 }, c: [true] })]).toEqual([['a.b', '1'], ['c[0]', 'true']])
-    expect([...flatten('tekst')]).toEqual([['(waarde)', 'tekst']])
+    expect([...flatten('tekst')]).toEqual([['(value)', 'tekst']])
   })
   it('vindt verschillen en ontbrekende velden', () => {
     const c = compare([{ debug: false, url: 'a' }, { debug: true, url: 'a' }, { url: 'a', extra: 1 }])

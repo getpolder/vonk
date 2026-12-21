@@ -1,3 +1,4 @@
+import { t, type Language } from './i18n'
 /**
  * Gedeelde types tussen main, preload en renderer.
  */
@@ -5,11 +6,20 @@
 /** Hoeveel een MCP-agent mag op een server of site. */
 export type McpAccess = 'off' | 'read' | 'confirm' | 'full'
 
+/** Getters, zodat de tekst bij elk gebruik in de huidige taal komt. */
 export const MCP_ACCESS_LABELS: Record<McpAccess, string> = {
-  off: 'Uit — onzichtbaar voor agents',
-  read: 'Alleen lezen — info, logs, SELECT-queries',
-  confirm: 'Bevestigen — uitvoeren na jouw akkoord',
-  full: 'Volledig — uitvoeren zonder te vragen'
+  get off() {
+    return t('Off — invisible to agents')
+  },
+  get read() {
+    return t('Read only — info, logs, SELECT queries')
+  },
+  get confirm() {
+    return t('Confirm — run after your approval')
+  },
+  get full() {
+    return t('Full — run without asking')
+  }
 }
 
 export type SshAuth =
@@ -115,6 +125,8 @@ export type ThemePreference = 'system' | 'light' | 'dark'
 
 export interface Settings {
   theme: ThemePreference
+  /** Interface language; English by default. */
+  language: Language
   mcp: {
     enabled: boolean
     port: number

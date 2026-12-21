@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { t } from '@shared/i18n'
 import type { SshConfigHost } from '@shared/types'
 
 interface Block {
@@ -108,7 +109,7 @@ export function resolveAgentSocket(input: AgentSocketInput): string {
   for (const host of hosts) {
     const identityAgent = sshOptionsFor(configText, host).identityagent
     if (!identityAgent) continue
-    if (identityAgent.toLowerCase() === 'none') throw new Error(`IdentityAgent staat op "none" voor ${host} in ~/.ssh/config.`)
+    if (identityAgent.toLowerCase() === 'none') throw new Error(t('IdentityAgent is set to "none" for {host} in ~/.ssh/config.', { host }))
     const fromEnv = identityAgent.match(/^\$\{?(\w+)\}?$/)?.[1] ?? (identityAgent === 'SSH_AUTH_SOCK' ? 'SSH_AUTH_SOCK' : undefined)
     const path = fromEnv ? env[fromEnv] : identityAgent
     if (path) candidates.push(expand(path))
@@ -120,9 +121,7 @@ export function resolveAgentSocket(input: AgentSocketInput): string {
   const unique = [...new Set(candidates)]
   const found = unique.find(exists)
   if (found) return found
-  throw new Error(
-    'Geen SSH-agent gevonden. Geprobeerd: ' + unique.join(', ') + '. Draait je agent (bijv. 1Password) wel?'
-  )
+  throw new Error(t('No SSH agent found. Tried: {paths}. Is your agent (e.g. 1Password) running?', { paths: unique.join(', ') }))
 }
 
 export function findAgentSocket(hosts: string[]): string {

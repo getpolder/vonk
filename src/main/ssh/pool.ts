@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { Client, type ClientChannel, type ConnectConfig, type PseudoTtyOptions } from 'ssh2'
+import { t } from '@shared/i18n'
 import type { ExecResult, Server } from '@shared/types'
 import { findAgentSocket } from './sshConfig'
 
@@ -15,8 +16,10 @@ export interface SshDeps {
 export class HostKeyMismatchError extends Error {
   constructor(server: Server, actual: string) {
     super(
-      `Host key van ${server.name} (${server.host}) is veranderd! Verwacht SHA256:${server.hostKeyFingerprint}, ` +
-        `ontvangen SHA256:${actual}. Verbinding geweigerd. Reset de fingerprint in de serverinstellingen als dit klopt.`
+      t(
+        'Host key of {name} ({host}) has changed! Expected SHA256:{expected}, received SHA256:{actual}. Connection refused. Reset the fingerprint in the server settings if this is correct.',
+        { name: server.name, host: server.host, expected: server.hostKeyFingerprint ?? '', actual }
+      )
     )
   }
 }
@@ -101,7 +104,7 @@ export class SshPool {
       }
       case 'password': {
         const password = this.deps.getSecret(`server:${server.id}:password`)
-        if (!password) throw new Error(`Geen wachtwoord opgeslagen voor ${server.name}.`)
+        if (!password) throw new Error(t('No password saved for {name}.', { name: server.name }))
         config.password = password
         config.tryKeyboard = true
         break
@@ -118,14 +121,14 @@ export class SshPool {
       return existing.ready
     }
     const server = this.deps.getServer(serverId)
-    if (!server) throw new Error(`Onbekende server ${serverId}`)
+    if (!server) throw new Error(t('Unknown server {id}', { id: serverId }))
 
     const client = new Client()
     const entry: PoolEntry = { client, lastUsed: Date.now(), ready: Promise.resolve(client) }
     entry.ready = (async () => {
       const config = await this.connectConfig(server)
       if (server.jumpServerId) {
-        if (server.jumpServerId === server.id) throw new Error('Een server kan niet zijn eigen jump host zijn.')
+        if (server.jumpServerId === server.id) throw new Error(t('A server cannot be its own jump host.'))
         const jumpClient = await this.get(server.jumpServerId)
         config.sock = await new Promise<ClientChannel>((resolve, reject) =>
           jumpClient.forwardOut('127.0.0.1', 0, server.host, server.port || 22, (err, ch) =>
@@ -196,7 +199,7 @@ export class SshPool {
               stream.close()
               resolve({
                 stdout,
-                stderr: `${stderr}\n[vonk] Timeout na ${Math.round(opts.timeoutMs! / 1000)}s – proces afgebroken.`,
+                stderr: `${stderr}\n${t('[vonk] Timeout after {s}s – process stopped.', { s: Math.round(opts.timeoutMs! / 1000) })}`,
                 exitCode: null,
                 durationMs: Date.now() - started
               })
@@ -222,7 +225,7 @@ export class SshPool {
           if (finished) return
           finished = true
           if (timer) clearTimeout(timer)
-          if (aborted) stderr += '\n[vonk] Afgebroken.'
+          if (aborted) stderr += `\n${t('[vonk] Cancelled.')}`
           resolve({ stdout, stderr, exitCode: aborted ? null : (code ?? null), durationMs: Date.now() - started })
         })
         if (opts.stdin !== undefined) stream.end(opts.stdin)

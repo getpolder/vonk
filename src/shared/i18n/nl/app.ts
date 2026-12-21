@@ -1,0 +1,56 @@
+export const app: Record<string, string> = {
+  // App.tsx
+  'Loading Vonk…': 'Vonk laden…',
+  Activity: 'Activiteit',
+  Settings: 'Instellingen',
+  System: 'Systeem',
+  Light: 'Licht',
+  Dark: 'Donker',
+  local: 'lokaal',
+  Connect: 'Verbinden',
+  'Tinker on site': 'Tinker op site',
+  'Artisan on site': 'Artisan op site',
+  'Open in external terminal': 'Openen in eigen terminal',
+  external: 'extern',
+  'Server details': 'Serverdetails',
+  'Go to': 'Ga naar',
+  Appearance: 'Weergave',
+  'Theme: {name}': 'Thema: {name}',
+  'Expand sidebar': 'Zijbalk uitklappen',
+  'Collapse sidebar': 'Zijbalk inklappen',
+  'Search ({shortcut})': 'Zoeken ({shortcut})',
+  'Search…': 'Zoeken…',
+  Collapse: 'Inklappen',
+  'MCP server': 'MCP-server',
+  'MCP running on port {port}': 'MCP actief op poort {port}',
+  'MCP off': 'MCP uit',
+  '{n} server': '{n} server',
+  '{n} servers': '{n} servers',
+  '{n} site': '{n} site',
+  '{n} sites': '{n} sites',
+  'From the last run': 'Van de laatste uitvoering',
+  'Switch theme': 'Thema wisselen',
+
+  // ui.tsx
+  Production: 'Productie',
+  Staging: 'Staging',
+  Development: 'Development',
+  Local: 'Lokaal',
+  'More actions': 'Meer acties',
+  'Copied to clipboard': 'Gekopieerd naar klembord',
+  Cancel: 'Annuleren',
+  Continue: 'Doorgaan',
+  Copy: 'Kopiëren',
+
+  // data.ts
+  value: 'waarde',
+  field: 'veld',
+  '(value)': '(waarde)',
+
+  // completion.ts
+  'where(column, value)': 'where(kolom, waarde)',
+  relation: 'relatie',
+  'eager load relations': 'relaties eager laden',
+  '(collection of {model})': '(collection van {model})',
+  'table {name}': 'tabel {name}'
+}

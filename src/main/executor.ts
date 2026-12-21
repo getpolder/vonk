@@ -16,6 +16,7 @@ import {
   type TinkerResult
 } from '@shared/types'
 import { parseArtisanList, type ArtisanCommand } from '@shared/artisan'
+import { t } from '@shared/i18n'
 import introspectSource from './laravel/introspect.php?raw'
 import { buildRunnerScript, localQuote, parseRunnerOutput, shq, tinkerCommand } from './laravel/tinker'
 import type { SshPool } from './ssh/pool'
@@ -43,13 +44,13 @@ export class Executor {
 
   resolve(target: Target): ResolvedTarget {
     const site = target.siteId ? this.store.getSite(target.siteId) ?? null : null
-    if (target.siteId && !site) throw new Error(`Onbekende site ${target.siteId}`)
+    if (target.siteId && !site) throw new Error(t('Unknown site {id}', { id: target.siteId }))
     const serverId = site?.serverId ?? target.serverId
     if (serverId === LOCAL_SERVER_ID) {
-      return { server: null, site, label: site ? `${site.name} (lokaal)` : 'Lokaal' }
+      return { server: null, site, label: site ? t('{name} (local)', { name: site.name }) : t('Local') }
     }
     const server = this.store.getServer(serverId)
-    if (!server) throw new Error(`Onbekende server ${serverId}`)
+    if (!server) throw new Error(t('Unknown server {id}', { id: serverId }))
     return { server, site, label: site ? `${site.name} @ ${server.name}` : server.name }
   }
 
@@ -82,7 +83,7 @@ export class Executor {
 
   async tinker(target: Target, code: string, options: TinkerOptions = {}): Promise<TinkerResult> {
     const r = this.resolve(target)
-    if (!r.site) throw new Error('Tinker heeft een site (Laravel-project) nodig, niet alleen een server.')
+    if (!r.site) throw new Error(t('Tinker needs a site (Laravel project), not just a server.'))
     // Rollback afgedwongen voor deze site: geldt voor de app én voor agents.
     if (rollbackPolicy(r.site) === 'enforce') options = { ...options, rollback: true }
     const script = buildRunnerScript({ code, ...options })
@@ -107,7 +108,7 @@ export class Executor {
     opts: StreamOptions & { ansi?: boolean; columns?: number; timeoutMs?: number } = {}
   ): Promise<ExecResult> {
     const r = this.resolve(target)
-    if (!r.site) throw new Error('Artisan heeft een site nodig.')
+    if (!r.site) throw new Error(t('Artisan needs a site.'))
     const php = r.server ? shq(r.site.phpBinary) : localQuote(r.site.phpBinary)
     const flags = `--no-interaction${opts.ansi ? ' --ansi' : ''}`
     // `exec` zodat afbreken PHP zelf stopt en niet alleen de shell eromheen.
@@ -134,7 +135,7 @@ export class Executor {
   /** Alle (zichtbare) artisan-commando's van een site, met argumenten en opties. */
   async artisanList(target: Target): Promise<ArtisanCommand[]> {
     const r = await this.artisan(target, 'list --format=json', { timeoutMs: 60_000 })
-    if (r.exitCode !== 0) throw new Error((r.stderr || r.stdout).trim().split('\n').slice(-3).join('\n') || 'artisan list mislukt')
+    if (r.exitCode !== 0) throw new Error((r.stderr || r.stdout).trim().split('\n').slice(-3).join('\n') || t('artisan list failed'))
     return parseArtisanList(r.stdout)
   }
 
@@ -142,7 +143,7 @@ export class Executor {
   async introspect(target: Target): Promise<SiteSchema> {
     const r = await this.tinker(target, introspectSource, { rollback: true })
     if (!r.ok || !r.json || typeof r.json !== 'object') {
-      throw new Error(r.error ? `${r.error.class}: ${r.error.message}` : 'Geen schema ontvangen')
+      throw new Error(r.error ? `${r.error.class}: ${r.error.message}` : t('No schema received'))
     }
     return { ...(r.json as Omit<SiteSchema, 'fetchedAt'>), fetchedAt: Date.now() }
   }
@@ -150,7 +151,7 @@ export class Executor {
   /** Logbestanden in storage/logs, nieuwste eerst. */
   async logFiles(target: Target): Promise<LogFile[]> {
     const r = this.resolve(target)
-    if (!r.site) throw new Error('Logs lezen heeft een site nodig.')
+    if (!r.site) throw new Error(t('Reading logs needs a site.'))
     if (!r.server) {
       const dir = join(r.site.path, 'storage', 'logs')
       const names = (await readdir(dir).catch(() => [] as string[])).filter((n) => LOG_NAME.test(n))
@@ -179,9 +180,9 @@ export class Executor {
    * begint het bij de laatste 256 KB. Geeft alleen hele regels terug.
    */
   async readLog(target: Target, file: string, offset: number): Promise<LogChunk> {
-    if (!LOG_NAME.test(file)) throw new Error('Ongeldige bestandsnaam')
+    if (!LOG_NAME.test(file)) throw new Error(t('Invalid file name'))
     const r = this.resolve(target)
-    if (!r.site) throw new Error('Logs lezen heeft een site nodig.')
+    if (!r.site) throw new Error(t('Reading logs needs a site.'))
     const TAIL = 256 * 1024
     const MAX = 512 * 1024
     let size: number
@@ -202,13 +203,13 @@ export class Executor {
     }
     const res = await this.raw(
       r,
-      `f=storage/logs/${file}; [ -f "$f" ] || { echo "Bestand niet gevonden" >&2; exit 1; }; ` +
+      `f=storage/logs/${file}; [ -f "$f" ] || { echo "${t('File not found')}" >&2; exit 1; }; ` +
         `s=$(wc -c < "$f" | tr -d ' '); o=${Math.floor(offset)}; ` +
         `if [ "$o" -lt 0 ] || [ "$o" -gt "$s" ]; then if [ "$s" -gt ${TAIL} ]; then o=$((s-${TAIL})); else o=0; fi; fi; ` +
         `echo "$s $o"; tail -c +$((o+1)) "$f" | head -c ${MAX}`,
       { cwd: r.site.path }
     )
-    if (res.exitCode !== 0) throw new Error(res.stderr.trim() || 'Log lezen mislukt')
+    if (res.exitCode !== 0) throw new Error(res.stderr.trim() || t('Reading the log failed'))
     const nl = res.stdout.indexOf('\n')
     const [s, o] = res.stdout.slice(0, nl).trim().split(' ').map(Number)
     size = s
@@ -222,12 +223,12 @@ export class Executor {
   /** Laatste regels van het nieuwste logbestand in storage/logs. */
   async tailLog(target: Target, lines: number, grep?: string): Promise<ExecResult & { file?: string }> {
     const r = this.resolve(target)
-    if (!r.site) throw new Error('Logs lezen heeft een site nodig.')
+    if (!r.site) throw new Error(t('Reading logs needs a site.'))
     const n = Math.max(1, Math.min(5000, Math.floor(lines)))
     const filter = grep ? ` | grep -i -- ${shq(grep)}` : ''
     const cmd =
       `f=$(ls -t storage/logs/*.log 2>/dev/null | head -n1); ` +
-      `if [ -z "$f" ]; then echo "Geen logbestanden in storage/logs" >&2; exit 1; fi; ` +
+      `if [ -z "$f" ]; then echo "${t('No log files in storage/logs')}" >&2; exit 1; fi; ` +
       `echo "==> $f"; tail -n ${n} "$f"${filter}`
     return this.raw(r, cmd, { cwd: r.site.path })
   }
@@ -306,8 +307,8 @@ export function runLocal(
     })
     child.on('close', (code) => {
       if (timer) clearTimeout(timer)
-      if (timedOut) stderr += `\n[vonk] Timeout na ${Math.round(opts.timeoutMs! / 1000)}s – proces afgebroken.`
-      if (aborted) stderr += '\n[vonk] Afgebroken.'
+      if (timedOut) stderr += `\n${t('[vonk] Timeout after {s}s – process stopped.', { s: Math.round(opts.timeoutMs! / 1000) })}`
+      if (aborted) stderr += `\n${t('[vonk] Cancelled.')}`
       resolve({ stdout, stderr, exitCode: timedOut || aborted ? null : code, durationMs: Date.now() - started })
     })
     child.stdin.on('error', () => {})

@@ -24,7 +24,7 @@ describe('scriptparameters', () => {
 
   it('weigert ongeldige of ontbrekende waarden', () => {
     expect(() => applyParams('{{id:int}}', 'tinker', { id: '1; drop' })).toThrow(ParamError)
-    expect(() => applyParams('{{naam}}', 'shell', {})).toThrow(/ontbreekt/)
+    expect(() => applyParams('{{naam}}', 'shell', {})).toThrow(/is missing/)
   })
 })
 
@@ -89,7 +89,7 @@ class VonkTestPost extends Model {
     const next = await env.executor.readLog(t, 'vonk-test.log', first.next)
     expect(next.reset).toBe(false)
     expect(next.data).toBe('[2026-01-01 10:00:01] local.INFO: tweede\n')
-    await expect(env.executor.readLog(t, '../.env', 0)).rejects.toThrow(/Ongeldige/)
+    await expect(env.executor.readLog(t, '../.env', 0)).rejects.toThrow(/Invalid file name/)
   })
 })
 

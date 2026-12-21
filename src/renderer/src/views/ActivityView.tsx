@@ -1,20 +1,21 @@
 import { Bot, History, Search, User } from 'lucide-react'
 import { Fragment, useEffect, useState } from 'react'
 import type { ActivityEntry } from '@shared/types'
+import { locale, t } from '@shared/i18n'
 import { CodeBlock, Empty, Segmented } from '../ui'
 
-const STATUS: Record<ActivityEntry['status'], { label: string; tone: string }> = {
-  ok: { label: 'Gelukt', tone: 'ok' },
-  error: { label: 'Fout', tone: 'danger' },
-  denied: { label: 'Geweigerd', tone: 'warn' }
+const STATUS: Record<ActivityEntry['status'], { label: () => string; tone: string }> = {
+  ok: { label: () => t('Succeeded'), tone: 'ok' },
+  error: { label: () => t('Error'), tone: 'danger' },
+  denied: { label: () => t('Denied'), tone: 'warn' }
 }
 
 function when(iso: string): string {
   const d = new Date(iso)
   const today = new Date().toDateString() === d.toDateString()
   return today
-    ? d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-    : d.toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+    ? d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    : d.toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
 
 export function ActivityView() {
@@ -41,37 +42,37 @@ export function ActivityView() {
       <div className="page-inner" style={{ maxWidth: 1200 }}>
         <div className="page-header">
           <div className="grow">
-            <h1>Activiteit</h1>
-            <p className="muted small">Alles wat jij en gekoppelde agents hebben uitgevoerd (laatste 500).</p>
+            <h1>{t('Activity')}</h1>
+            <p className="muted small">{t('Everything you and connected agents have run (last 500).')}</p>
           </div>
           <div className="input-icon" style={{ width: 240 }}>
             <Search />
-            <input className="input" placeholder="Zoeken in code, doel…" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input className="input" placeholder={t('Search code, target…')} value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
           <Segmented
             value={filter}
             onChange={setFilter}
             options={[
-              { value: 'all', label: 'Alles' },
-              { value: 'mcp', label: 'Agents', icon: <Bot /> },
-              { value: 'app', label: 'Handmatig', icon: <User /> }
+              { value: 'all', label: t('All') },
+              { value: 'mcp', label: t('Agents'), icon: <Bot /> },
+              { value: 'app', label: t('Manual'), icon: <User /> }
             ]}
           />
         </div>
         <div className="card">
           {!shown.length ? (
-            <Empty icon={<History />} title={entries.length ? 'Geen resultaten' : 'Nog geen activiteit'}>
-              {entries.length ? 'Pas de filter of zoekterm aan.' : 'Uitvoeringen verschijnen hier zodra je iets draait.'}
+            <Empty icon={<History />} title={entries.length ? t('No results') : t('No activity yet')}>
+              {entries.length ? t('Adjust the filter or search term.') : t('Runs appear here as soon as you run something.')}
             </Empty>
           ) : (
             <table className="table">
               <thead>
                 <tr>
-                  <th style={{ width: 130 }}>Tijd</th>
-                  <th style={{ width: 150 }}>Door</th>
-                  <th>Actie</th>
-                  <th>Doel</th>
-                  <th style={{ width: 100 }}>Status</th>
+                  <th style={{ width: 130 }}>{t('Time')}</th>
+                  <th style={{ width: 150 }}>{t('By')}</th>
+                  <th>{t('Action')}</th>
+                  <th>{t('Target')}</th>
+                  <th style={{ width: 100 }}>{t('Status')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -82,7 +83,7 @@ export function ActivityView() {
                       <td>
                         <span className="row small">
                           {e.source === 'mcp' ? <Bot size={14} className="subtle" /> : <User size={14} className="subtle" />}
-                          <span className="ellipsis">{e.source === 'mcp' ? e.client ?? 'agent' : 'Jij'}</span>
+                          <span className="ellipsis">{e.source === 'mcp' ? e.client ?? 'agent' : t('You')}</span>
                         </span>
                       </td>
                       <td>
@@ -91,7 +92,7 @@ export function ActivityView() {
                       </td>
                       <td className="small">{e.targetLabel}</td>
                       <td>
-                        <span className={`badge ${STATUS[e.status].tone}`}>{STATUS[e.status].label}</span>
+                        <span className={`badge ${STATUS[e.status].tone}`}>{STATUS[e.status].label()}</span>
                       </td>
                     </tr>
                     {open === e.id && (

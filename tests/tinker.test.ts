@@ -117,6 +117,6 @@ describe.skipIf(!LARAVEL_PATH)('tinker runner (echte Laravel-app)', () => {
     const other = env.addLocalSite({ name: 'leeg', path: '/tmp' })
     const r = await env.executor.tinker({ serverId: 'local', siteId: other.id }, '1')
     expect(r.ok).toBe(false)
-    expect(r.error?.message).toContain('Geen Laravel-project')
+    expect(r.error?.message).toContain('No Laravel project')
   })
 })

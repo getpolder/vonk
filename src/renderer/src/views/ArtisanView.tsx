@@ -8,6 +8,7 @@ import type { Site } from '@shared/types'
 import { artisanSuggestions, useArtisanCommands } from '../artisan'
 import { usePersistent } from '../state'
 import { useTheme } from '../theme'
+import { locale, t } from '@shared/i18n'
 import { Empty, EnvDot, MenuButton, useFeedback } from '../ui'
 import { TERMINAL_THEMES } from './TerminalView'
 
@@ -115,23 +116,24 @@ export function ArtisanView({ state, request }: { state: StateSnapshot; request?
   const run = async (raw = input) => {
     const args = raw.trim().replace(/^(php\s+)?artisan\s+/, '')
     if (!args || !site || !target) return
-    if (running) return feedback.toast('Er draait al een commando. Stop het eerst.', 'info')
+    if (running) return feedback.toast(t('A command is already running. Stop it first.'), 'info')
     const prodWrite = site.environment === 'production' && !isReadOnlyArtisan(args)
     const destructive = site.environment !== 'local' && isDestructiveArtisan(args)
     if (prodWrite || destructive) {
       const ok = await feedback.confirm({
-        title: `Uitvoeren op ${site.name}?`,
+        title: t('Run on {name}?', { name: site.name }),
         message: destructive ? (
           <>
-            <code>php artisan {artisanName(args)}</code> gooit data weg of draait die terug op een{' '}
-            <strong>{site.environment === 'production' ? 'productiesite' : `${site.environment}-site`}</strong>.
+            <code>php artisan {artisanName(args)}</code> {t('deletes or rolls back data on a')}{' '}
+            <strong>{site.environment === 'production' ? t('production site') : t('{env} site', { env: site.environment })}</strong>.
           </>
         ) : (
           <>
-            Dit is een <strong>productiesite</strong> en <code>php artisan {artisanName(args)}</code> kan iets wijzigen.
+            {t('This is a')} <strong>{t('production site')}</strong> {t('and')} <code>php artisan {artisanName(args)}</code>{' '}
+            {t('may change something.')}
           </>
         ),
-        confirmLabel: 'Uitvoeren',
+        confirmLabel: t('Run'),
         danger: true
       })
       if (!ok) return
@@ -142,26 +144,26 @@ export function ArtisanView({ state, request }: { state: StateSnapshot; request?
     setHistoryIdx(-1)
     setHistory((h) => ({ ...h, [site.id]: [args, ...(h[site.id] ?? []).filter((x) => x !== args)].slice(0, MAX_HISTORY) }))
     setRunning({ runId, args, started: Date.now() })
-    const t = termRef.current?.term
-    if (t) {
-      if (hasOutput) t.write('\r\n')
-      t.write(`\x1b[2m${new Date().toLocaleTimeString('nl-NL')}  ${site.name}\x1b[0m\r\n\x1b[1m$ php artisan ${args}\x1b[0m\r\n`)
-      t.scrollToBottom()
+    const term = termRef.current?.term
+    if (term) {
+      if (hasOutput) term.write('\r\n')
+      term.write(`\x1b[2m${new Date().toLocaleTimeString(locale())}  ${site.name}\x1b[0m\r\n\x1b[1m$ php artisan ${args}\x1b[0m\r\n`)
+      term.scrollToBottom()
     }
     setHasOutput(true)
     try {
-      const r = await window.vonk.artisanRun(runId, target, args, t?.cols ?? 120)
+      const r = await window.vonk.artisanRun(runId, target, args, term?.cols ?? 120)
       setLast({ args, exitCode: r.exitCode, durationMs: r.durationMs })
       const ok = r.exitCode === 0
       const secs = (r.durationMs / 1000).toFixed(r.durationMs < 10_000 ? 1 : 0)
-      if (!r.stdout && !r.stderr && ok) t?.write('\x1b[2m(geen uitvoer)\x1b[0m\r\n')
-      t?.write(
+      if (!r.stdout && !r.stderr && ok) term?.write(`\x1b[2m${t('(no output)')}\x1b[0m\r\n`)
+      term?.write(
         ok
-          ? `\x1b[32m✓\x1b[0m \x1b[2mklaar in ${secs}s\x1b[0m\r\n`
-          : `\x1b[31m✗ ${r.exitCode === null ? 'afgebroken' : `exitcode ${r.exitCode}`}\x1b[0m \x1b[2mna ${secs}s\x1b[0m\r\n`
+          ? `\x1b[32m✓\x1b[0m \x1b[2m${t('done in {s}s', { s: secs })}\x1b[0m\r\n`
+          : `\x1b[31m✗ ${r.exitCode === null ? t('aborted') : t('exit code {code}', { code: r.exitCode })}\x1b[0m \x1b[2m${t('after {s}s', { s: secs })}\x1b[0m\r\n`
       )
     } catch (e) {
-      t?.write(`\x1b[31m${(e as Error).message}\x1b[0m\r\n`)
+      term?.write(`\x1b[31m${(e as Error).message}\x1b[0m\r\n`)
       setLast({ args, exitCode: null, durationMs: 0 })
     } finally {
       setRunning(null)
@@ -212,8 +214,8 @@ export function ArtisanView({ state, request }: { state: StateSnapshot; request?
   if (!sites.length)
     return (
       <div className="page">
-        <Empty icon={<SquareChevronRight />} title="Nog geen sites">
-          Voeg eerst een Laravel-site toe om artisan-commando's uit te voeren.
+        <Empty icon={<SquareChevronRight />} title={t('No sites yet')}>
+          {t('Add a Laravel site first to run Artisan commands.')}
         </Empty>
       </div>
     )
@@ -239,7 +241,7 @@ export function ArtisanView({ state, request }: { state: StateSnapshot; request?
             ref={inputRef}
             autoFocus
             spellCheck={false}
-            placeholder={loading && !commands.length ? 'Commando’s laden…' : 'migrate:status'}
+            placeholder={loading && !commands.length ? t('Loading commands…') : 'migrate:status'}
             value={input}
             onChange={(e) => {
               setInput(e.target.value)
@@ -272,18 +274,18 @@ export function ArtisanView({ state, request }: { state: StateSnapshot; request?
           )}
         </div>
         {running ? (
-          <button className="btn" onClick={() => window.vonk.artisanCancel(running.runId)} title="Stoppen (Ctrl+C)">
-            <Square /> Stoppen
+          <button className="btn" onClick={() => window.vonk.artisanCancel(running.runId)} title={t('Stop ({shortcut})', { shortcut: 'Ctrl+C' })}>
+            <Square /> {t('Stop')}
           </button>
         ) : (
-          <button className="btn primary" disabled={!input.trim()} onClick={() => void run()} title="Uitvoeren (Enter)">
-            <Play /> Uitvoeren
+          <button className="btn primary" disabled={!input.trim()} onClick={() => void run()} title={t('Run ({shortcut})', { shortcut: 'Enter' })}>
+            <Play /> {t('Run')}
           </button>
         )}
         <MenuButton
           items={[
-            { label: 'Uitvoer wissen', icon: <Eraser />, onSelect: clear, disabled: !hasOutput },
-            { label: `Commandolijst verversen${commands.length ? ` (${commands.length})` : ''}`, icon: <RefreshCw />, onSelect: () => void refresh() }
+            { label: t('Clear output'), icon: <Eraser />, onSelect: clear, disabled: !hasOutput },
+            { label: `${t('Refresh command list')}${commands.length ? ` (${commands.length})` : ''}`, icon: <RefreshCw />, onSelect: () => void refresh() }
           ]}
         />
       </div>
@@ -296,11 +298,11 @@ export function ArtisanView({ state, request }: { state: StateSnapshot; request?
           </>
         ) : error ? (
           <span className="danger-text ellipsis" title={error}>
-            Commandolijst niet geladen: {error}
+            {t('Command list not loaded: {error}', { error })}
           </span>
         ) : (
           <>
-            <span className="subtle">{siteHistory.length ? 'Recent' : 'Veelgebruikt'}</span>
+            <span className="subtle">{siteHistory.length ? t('Recent') : t('Common')}</span>
             {chips.map((c) => (
               <button key={c} className="chip" onClick={() => void run(c)} disabled={!!running} title={`php artisan ${c}`}>
                 {c}
@@ -314,9 +316,10 @@ export function ArtisanView({ state, request }: { state: StateSnapshot; request?
         <div ref={hostRef} className="artisan-term" />
         {!hasOutput && (
           <div className="artisan-empty">
-            <Empty icon={<SquareChevronRight />} title="Artisan op een site">
-              Typ een commando; <kbd className="kbd">Tab</kbd> vult aan, <kbd className="kbd">↑</kbd> haalt eerdere commando’s terug.
-              {site?.environment === 'production' && ' Op productie vraagt Vonk bevestiging voor commando’s die iets kunnen wijzigen.'}
+            <Empty icon={<SquareChevronRight />} title={t('Artisan on a site')}>
+              {t('Type a command;')} <kbd className="kbd">Tab</kbd> {t('completes,')} <kbd className="kbd">↑</kbd>{' '}
+              {t('recalls earlier commands.')}
+              {site?.environment === 'production' && ` ${t('On production, Vonk asks for confirmation before commands that may change something.')}`}
             </Empty>
           </div>
         )}
@@ -329,15 +332,15 @@ export function ArtisanView({ state, request }: { state: StateSnapshot; request?
           </span>
         ) : last ? (
           <span className={last.exitCode === 0 ? '' : 'danger-text'}>
-            {last.exitCode === 0 ? 'Klaar' : last.exitCode === null ? 'Afgebroken' : `Exitcode ${last.exitCode}`} · {last.args} ·{' '}
+            {last.exitCode === 0 ? t('Done') : last.exitCode === null ? t('Aborted') : t('Exit code {code}', { code: last.exitCode })} · {last.args} ·{' '}
             {(last.durationMs / 1000).toFixed(1)}s
           </span>
         ) : (
           <span>{site ? `${site.path}` : ''}</span>
         )}
         <span className="spacer" />
-        {running && <span>Ctrl+C stopt</span>}
-        {loading && <span className="row" style={{ gap: 6 }}><span className="spinner tiny" /> commando’s laden</span>}
+        {running && <span>{t('Ctrl+C stops')}</span>}
+        {loading && <span className="row" style={{ gap: 6 }}><span className="spinner tiny" /> {t('loading commands')}</span>}
       </div>
     </div>
   )

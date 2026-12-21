@@ -1,6 +1,7 @@
 import { CornerDownLeft, Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { t } from '@shared/i18n'
 import { Kbd } from '../ui'
 
 export interface Command {
@@ -24,7 +25,7 @@ export function CommandPalette({ commands, onClose }: { commands: Command[]; onC
     if (!terms.length) return commands
     return commands.filter((c) => {
       const hay = `${c.label} ${c.group} ${c.hint ?? ''} ${c.keywords ?? ''}`.toLowerCase()
-      return terms.every((t) => hay.includes(t))
+      return terms.every((term) => hay.includes(term))
     })
   }, [commands, query])
 
@@ -62,14 +63,14 @@ export function CommandPalette({ commands, onClose }: { commands: Command[]; onC
           <Search />
           <input
             autoFocus
-            placeholder="Verbinden met server, site openen, script zoeken…"
+            placeholder={t('Connect to a server, open a site, find a script…')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKey}
           />
         </div>
         <div className="palette-list" ref={listRef}>
-          {!filtered.length && <div className="subtle" style={{ padding: 14 }}>Geen resultaten voor “{query}”.</div>}
+          {!filtered.length && <div className="subtle" style={{ padding: 14 }}>{t('No results for “{query}”.', { query })}</div>}
           {filtered.map((c, i) => {
             const header = c.group !== lastGroup ? c.group : null
             lastGroup = c.group
@@ -91,16 +92,16 @@ export function CommandPalette({ commands, onClose }: { commands: Command[]; onC
         </div>
         <div className="palette-footer">
           <span>
-            <Kbd>↑</Kbd> <Kbd>↓</Kbd> navigeren
+            <Kbd>↑</Kbd> <Kbd>↓</Kbd> {t('navigate')}
           </span>
           <span>
             <Kbd>
               <CornerDownLeft size={10} />
             </Kbd>{' '}
-            openen
+            {t('open')}
           </span>
           <span>
-            <Kbd>Esc</Kbd> sluiten
+            <Kbd>Esc</Kbd> {t('close')}
           </span>
         </div>
       </div>

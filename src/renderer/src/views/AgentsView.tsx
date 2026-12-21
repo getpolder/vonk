@@ -1,26 +1,27 @@
 import { ChevronRight, Eye, EyeOff, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import type { StateSnapshot } from '@shared/api'
+import { t } from '@shared/i18n'
 import { LOCAL_SERVER_ID, type McpAccess } from '@shared/types'
 import { CodeBlock, CopyButton, EnvBadge, Segmented, Switch, useFeedback } from '../ui'
 import { AccessSelect } from './ServersView'
 
-const TOOLS: [string, string, string][] = [
-  ['list_targets', 'Lezen', 'Overzicht van servers en sites met hun rechten'],
-  ['laravel_about', 'Lezen', 'php artisan about: versies, drivers en caches'],
-  ['read_log', 'Lezen', 'Laatste regels van storage/logs, optioneel gefilterd'],
-  ['db_query', 'Lezen', 'Read-only SQL in een transactie die wordt teruggedraaid'],
-  ['artisan', 'Lezen / bevestigen', 'Read-only commando’s met leesrechten; de rest vraagt bevestiging'],
-  ['run_tinker', 'Bevestigen', 'PHP binnen de Laravel-app, optioneel met rollback'],
-  ['run_command', 'Bevestigen', 'Shell-commando op servers of in projectmappen'],
-  ['list_snippets / run_snippet', 'Bevestigen', 'Scripts die je voor agents hebt vrijgegeven']
+const tools = (): [string, string, string][] => [
+  ['list_targets', t('Read'), t('Overview of servers and sites with their permissions')],
+  ['laravel_about', t('Read'), t('php artisan about: versions, drivers and caches')],
+  ['read_log', t('Read'), t('Latest lines from storage/logs, optionally filtered')],
+  ['db_query', t('Read'), t('Read-only SQL in a transaction that is rolled back')],
+  ['artisan', t('Read / confirm'), t('Read-only commands with read access; everything else asks for confirmation')],
+  ['run_tinker', t('Confirm'), t('PHP inside the Laravel app, optionally with rollback')],
+  ['run_command', t('Confirm'), t('Shell command on servers or in project folders')],
+  ['list_snippets / run_snippet', t('Confirm'), t('Scripts you have made available to agents')]
 ]
 
-const LEVELS: [McpAccess, string, string][] = [
-  ['off', 'Uit', 'Onzichtbaar voor agents.'],
-  ['read', 'Lezen', 'Informatie, logs en SELECT-queries. Geen code uitvoeren.'],
-  ['confirm', 'Bevestigen', 'Elke uitvoering verschijnt eerst als dialoog in Vonk.'],
-  ['full', 'Volledig', 'Uitvoeren zonder te vragen. Alleen voor lokale of testomgevingen.']
+const levels = (): [McpAccess, string, string][] => [
+  ['off', t('Off'), t('Invisible to agents.')],
+  ['read', t('Read'), t('Information, logs and SELECT queries. No code execution.')],
+  ['confirm', t('Confirm'), t('Every run first appears as a dialog in Vonk.')],
+  ['full', t('Full'), t('Run without asking. Only for local or test environments.')]
 ]
 
 type Client = 'claude' | 'json' | 'stdio'
@@ -45,21 +46,21 @@ export function AgentsView({ state }: { state: StateSnapshot }) {
     )
   }
   const hints: Record<Client, string> = {
-    claude: 'Plak dit in je terminal.',
-    json: 'Voor Cursor, VS Code en andere clients die HTTP ondersteunen (mcp.json).',
-    stdio: 'Voor clients die alleen stdio ondersteunen, zoals Claude Desktop. Vereist Node.js.'
+    claude: t('Paste this into your terminal.'),
+    json: t('For Cursor, VS Code and other clients that support HTTP (mcp.json).'),
+    stdio: t('For clients that only support stdio, such as Claude Desktop. Requires Node.js.')
   }
 
   const regenerate = async () => {
     const ok = await feedback.confirm({
-      title: 'Nieuwe token genereren?',
-      message: 'Gekoppelde agents verliezen direct hun toegang en moeten opnieuw gekoppeld worden.',
-      confirmLabel: 'Vernieuwen',
+      title: t('Generate a new token?'),
+      message: t('Connected agents lose access immediately and need to be connected again.'),
+      confirmLabel: t('Regenerate'),
       danger: true
     })
     if (!ok) return
     await window.vonk.regenerateMcpToken()
-    feedback.toast('Nieuwe token gegenereerd')
+    feedback.toast(t('New token generated'))
   }
 
   const setAccess = async (kind: 'server' | 'site', id: string, mcpAccess: McpAccess) => {
@@ -80,19 +81,19 @@ export function AgentsView({ state }: { state: StateSnapshot }) {
         <div className="page-header">
           <div className="grow">
             <h1>Agents</h1>
-            <p className="muted small">Laat AI-agents via MCP informatie ophalen en, met jouw toestemming, code uitvoeren.</p>
+            <p className="muted small">{t('Let AI agents fetch information via MCP and, with your permission, run code.')}</p>
           </div>
           <span className={`badge ${state.mcp.running ? 'ok' : settings.enabled ? 'danger' : ''}`}>
             <span className={`dot ${state.mcp.running ? 'ok' : settings.enabled ? 'danger' : ''}`} />
-            {state.mcp.running ? 'Actief' : state.mcp.error ?? 'Uitgeschakeld'}
+            {state.mcp.running ? t('Active') : state.mcp.error ?? t('Disabled')}
           </span>
-          <Switch checked={settings.enabled} onChange={(enabled) => window.vonk.updateSettings({ mcp: { ...settings, enabled } })} label="Ingeschakeld" />
+          <Switch checked={settings.enabled} onChange={(enabled) => window.vonk.updateSettings({ mcp: { ...settings, enabled } })} label={t('Enabled')} />
         </div>
 
         <div className="card">
           <div className="card-header">
             <div className="grow">
-              <h2>Agent koppelen</h2>
+              <h2>{t('Connect an agent')}</h2>
               <p className="subtle small">{hints[client]}</p>
             </div>
             <Segmented
@@ -116,13 +117,13 @@ export function AgentsView({ state }: { state: StateSnapshot }) {
               <dt>Token</dt>
               <dd className="row">
                 <span className="mono selectable">{reveal ? token : masked}</span>
-                <button className="btn sm icon ghost" title={reveal ? 'Verbergen' : 'Tonen'} onClick={() => setReveal(!reveal)}>
+                <button className="btn sm icon ghost" title={reveal ? t('Hide') : t('Show')} onClick={() => setReveal(!reveal)}>
                   {reveal ? <EyeOff /> : <Eye />}
                 </button>
                 <CopyButton text={token} />
                 <span className="spacer" />
                 <button className="btn sm ghost danger-text" onClick={regenerate}>
-                  <RefreshCw /> Vernieuwen
+                  <RefreshCw /> {t('Regenerate')}
                 </button>
               </dd>
             </dl>
@@ -132,12 +133,12 @@ export function AgentsView({ state }: { state: StateSnapshot }) {
         <div className="card">
           <div className="card-header">
             <div className="grow">
-              <h2>Toegang</h2>
-              <p className="subtle small">Per server (shell) en per site. Nieuwe servers en sites starten op ‘Lezen’.</p>
+              <h2>{t('Access')}</h2>
+              <p className="subtle small">{t('Per server (shell) and per site. New servers and sites start at ‘Read’.')}</p>
             </div>
           </div>
           {state.data.servers.length + state.data.sites.length === 0 ? (
-            <div className="card-body subtle">Nog geen servers of sites.</div>
+            <div className="card-body subtle">{t('No servers or sites yet.')}</div>
           ) : (
             <table className="table">
               <tbody>
@@ -146,8 +147,8 @@ export function AgentsView({ state }: { state: StateSnapshot }) {
                   return [
                     <tr key={serverId}>
                       <td>
-                        <strong>{server?.name ?? 'Lokaal'}</strong>
-                        <span className="subtle small"> {server ? '· shell op server' : '· shell is nooit beschikbaar voor agents'}</span>
+                        <strong>{server?.name ?? t('Local')}</strong>
+                        <span className="subtle small"> · {server ? t('shell on server') : t('shell is never available to agents')}</span>
                       </td>
                       <td />
                       <td style={{ width: 170 }}>
@@ -173,7 +174,7 @@ export function AgentsView({ state }: { state: StateSnapshot }) {
             </table>
           )}
           <div className="card-footer" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, alignItems: 'start' }}>
-            {LEVELS.map(([k, label, desc]) => (
+            {levels().map(([k, label, desc]) => (
               <div key={k} className="small">
                 <strong>{label}</strong>
                 <div className="subtle">{desc}</div>
@@ -184,12 +185,12 @@ export function AgentsView({ state }: { state: StateSnapshot }) {
 
         <details className="disclosure">
           <summary>
-            <ChevronRight /> Beschikbare tools voor agents
+            <ChevronRight /> {t('Tools available to agents')}
           </summary>
           <div className="disclosure-body card">
             <table className="table">
               <tbody>
-                {TOOLS.map(([name, level, desc]) => (
+                {tools().map(([name, level, desc]) => (
                   <tr key={name}>
                     <td className="mono small" style={{ width: 220 }}>{name}</td>
                     <td className="subtle small" style={{ width: 140 }}>{level}</td>
@@ -203,31 +204,32 @@ export function AgentsView({ state }: { state: StateSnapshot }) {
 
         <details className="disclosure">
           <summary>
-            <ChevronRight /> Geavanceerd
+            <ChevronRight /> {t('Advanced')}
           </summary>
           <div className="disclosure-body card">
             <div className="card-body">
               <div className="row">
-                <span style={{ width: 160 }} className="muted">Poort</span>
+                <span style={{ width: 160 }} className="muted">{t('Port')}</span>
                 <input className="input mono" style={{ width: 100 }} value={port} onChange={(e) => setPort(e.target.value)} />
                 <button
                   className="btn"
                   disabled={Number(port) === settings.port || !portValid}
                   onClick={async () => {
                     await window.vonk.updateSettings({ mcp: { ...settings, port: Number(port) } })
-                    feedback.toast(`MCP draait nu op poort ${port}. Pas je agent-configuratie aan.`, 'info')
+                    feedback.toast(t('MCP now runs on port {port}. Update your agent configuration.', { port }), 'info')
                   }}
                 >
-                  Toepassen
+                  {t('Apply')}
                 </button>
                 <span className="spacer" />
-                <button className="btn" onClick={() => window.vonk.restartMcp().then(() => feedback.toast('MCP-server herstart', 'info'))}>
-                  Server herstarten
+                <button className="btn" onClick={() => window.vonk.restartMcp().then(() => feedback.toast(t('MCP server restarted'), 'info'))}>
+                  {t('Restart server')}
                 </button>
               </div>
               <p className="subtle small">
-                Vonk luistert alleen op 127.0.0.1, vereist de token en weigert verzoeken vanuit een browser. Bij herstarten
-                worden open sessies van agents verbroken.
+                {t(
+                  'Vonk only listens on 127.0.0.1, requires the token and rejects requests from a browser. Restarting disconnects open agent sessions.'
+                )}
               </p>
             </div>
           </div>

@@ -2,6 +2,7 @@ import { ChevronDown, Globe, Search, Server as ServerIcon } from 'lucide-react'
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 import type { StateSnapshot } from '@shared/api'
 import { LOCAL_SERVER_ID, type Target } from '@shared/types'
+import { t } from '@shared/i18n'
 import { groupedTargets, targetKey } from '../state'
 import { EnvDot, Popover } from '../ui'
 
@@ -39,7 +40,7 @@ export function TargetSelect(props: {
   // Samenvatting op de knop
   const sites = props.value.map((t) => (t.siteId ? state.data.sites.find((s) => s.id === t.siteId) : undefined))
   const first = props.value[0]
-  let summary: ReactNode = <span className="subtle">{props.sitesOnly ? 'Kies een site…' : 'Kies servers of sites…'}</span>
+  let summary: ReactNode = <span className="subtle">{props.sitesOnly ? t('Choose a site…') : t('Choose servers or sites…')}</span>
   if (props.value.length === 1 && first) {
     const site = sites[0]
     summary = site ? (
@@ -47,7 +48,7 @@ export function TargetSelect(props: {
         <EnvDot env={site.environment} />
         <span className="ellipsis">{site.name}</span>
         <span className="subtle ellipsis">
-          {site.serverId === LOCAL_SERVER_ID ? 'lokaal' : state.data.servers.find((s) => s.id === site.serverId)?.name}
+          {site.serverId === LOCAL_SERVER_ID ? t('local') : state.data.servers.find((s) => s.id === site.serverId)?.name}
         </span>
       </>
     ) : (
@@ -63,7 +64,7 @@ export function TargetSelect(props: {
         {envs.map((e) => (
           <EnvDot key={e} env={e} />
         ))}
-        <span>{props.value.length} doelen</span>
+        <span>{t('{n} targets', { n: props.value.length })}</span>
       </>
     )
   }
@@ -81,14 +82,14 @@ export function TargetSelect(props: {
             <input
               className="input sm"
               autoFocus
-              placeholder="Zoeken…"
+              placeholder={t('Search…')}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
         </div>
         <div className="target-list">
-          {!groups.length && <div className="subtle small" style={{ padding: 12 }}>Niets gevonden.</div>}
+          {!groups.length && <div className="subtle small" style={{ padding: 12 }}>{t('Nothing found.')}</div>}
           {groups.map((g) => (
             <div key={g.server.id}>
               {g.serverVisible ? (
@@ -103,7 +104,7 @@ export function TargetSelect(props: {
                   <span className="grow ellipsis" style={{ fontWeight: 500 }}>
                     {g.server.name}
                   </span>
-                  <span className="subtle tiny">server</span>
+                  <span className="subtle tiny">{t('server')}</span>
                 </label>
               ) : (
                 <div className="target-group-label">
@@ -130,12 +131,12 @@ export function TargetSelect(props: {
           ))}
         </div>
         <div className="footer">
-          <span className="subtle tiny grow">{props.value.length} geselecteerd</span>
+          <span className="subtle tiny grow">{t('{n} selected', { n: props.value.length })}</span>
           <button className="btn sm ghost" disabled={!props.value.length} onClick={() => props.onChange([])}>
-            Wissen
+            {t('Clear')}
           </button>
           <button className="btn sm" onClick={close}>
-            Klaar
+            {t('Done')}
           </button>
         </div>
       </Popover>

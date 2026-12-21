@@ -1,4 +1,5 @@
 /** Artisan: gedeelde types en hulpfuncties voor main, renderer en MCP. */
+import { t } from './i18n'
 
 /** Laravel artisan-commando's die niets wijzigen en dus onder 'read' mogen. */
 export const READ_ONLY_ARTISAN = [
@@ -49,7 +50,7 @@ const GLOBAL_OPTIONS = new Set(['help', 'silent', 'quiet', 'verbose', 'version',
 /** Parseert `php artisan list --format=json` (met eventuele ruis vóór de JSON). */
 export function parseArtisanList(stdout: string): ArtisanCommand[] {
   const start = stdout.indexOf('{')
-  if (start === -1) throw new Error('Geen geldige uitvoer van artisan list')
+  if (start === -1) throw new Error(t('No valid output from artisan list'))
   const json = JSON.parse(stdout.slice(start)) as {
     commands?: {
       name: string

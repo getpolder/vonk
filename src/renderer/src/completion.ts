@@ -4,6 +4,7 @@
  * op de tekst vóór de cursor: genoeg voor de gangbare Eloquent-ketens.
  */
 import type * as Monaco from 'monaco-editor/editor/editor.api'
+import { t } from '@shared/i18n'
 import type { SchemaModel, SiteSchema } from '@shared/types'
 
 let active: SiteSchema | null = null
@@ -37,9 +38,9 @@ const COLUMN_METHODS = new Set([
 const RELATION_METHODS = new Set(['with', 'load', 'loadMissing', 'has', 'whereHas', 'doesntHave', 'whereDoesntHave', 'withCount', 'orWhereHas', 'without', 'loadCount', 'withExists', 'withSum', 'withMax', 'withMin', 'withAvg'])
 
 const BUILDER_METHODS: [string, string][] = [
-  ['where', 'where(kolom, waarde)'], ['orWhere', ''], ['whereIn', ''], ['whereNotIn', ''], ['whereNull', ''],
-  ['whereNotNull', ''], ['whereBetween', ''], ['whereDate', ''], ['whereHas', 'relatie'], ['whereRelation', ''],
-  ['with', 'relaties eager laden'], ['withCount', ''], ['has', ''], ['orderBy', ''], ['orderByDesc', ''],
+  ['where', 'where(column, value)'], ['orWhere', ''], ['whereIn', ''], ['whereNotIn', ''], ['whereNull', ''],
+  ['whereNotNull', ''], ['whereBetween', ''], ['whereDate', ''], ['whereHas', 'relation'], ['whereRelation', ''],
+  ['with', 'eager load relations'], ['withCount', ''], ['has', ''], ['orderBy', ''], ['orderByDesc', ''],
   ['latest', ''], ['oldest', ''], ['limit', ''], ['take', ''], ['skip', ''], ['select', ''], ['groupBy', ''],
   ['get', '→ collection'], ['first', '→ model'], ['firstOrFail', '→ model'], ['find', '→ model'],
   ['findOrFail', '→ model'], ['sole', '→ model'], ['firstWhere', '→ model'], ['pluck', ''], ['value', ''],
@@ -193,8 +194,8 @@ export function registerCompletion(monaco: typeof Monaco): void {
           return {
             suggestions: [
               ...m.scopes.map((s) => item(s, K.Method, 'scope', '0')),
-              ...STATIC_METHODS.map(([n, d]) => item(n, K.Method, d, '1')),
-              ...BUILDER_METHODS.map(([n, d]) => item(n, K.Method, d, '2')),
+              ...STATIC_METHODS.map(([n, d]) => item(n, K.Method, d && t(d), '1')),
+              ...BUILDER_METHODS.map(([n, d]) => item(n, K.Method, d && t(d), '2')),
               ...m.columns.map((c) => item(`where${studly(c.name)}`, K.Method, `where('${c.name}', …)`, '3'))
             ]
           }
@@ -211,7 +212,7 @@ export function registerCompletion(monaco: typeof Monaco): void {
             return {
               suggestions: [
                 ...m.scopes.map((s) => item(s, K.Method, 'scope', '0')),
-                ...BUILDER_METHODS.map(([n, d]) => item(n, K.Method, d, '1')),
+                ...BUILDER_METHODS.map(([n, d]) => item(n, K.Method, d && t(d), '1')),
                 ...m.columns.map((c) => item(`where${studly(c.name)}`, K.Method, `where('${c.name}', …)`, '2'))
               ]
             }
@@ -220,17 +221,17 @@ export function registerCompletion(monaco: typeof Monaco): void {
               suggestions: [
                 ...m.columns.map((c) => item(c.name, K.Field, `${c.type}${c.nullable ? ' · nullable' : ''}`, '0')),
                 ...m.relations.map((rel) => item(rel.name, K.Reference, `${rel.type}${rel.related ? ` → ${rel.related}` : ''}`, '1')),
-                ...INSTANCE_METHODS.map(([n, d]) => item(n, K.Method, d, '2'))
+                ...INSTANCE_METHODS.map(([n, d]) => item(n, K.Method, d && t(d), '2'))
               ]
             }
           if (r.kind === 'collection')
-            return { suggestions: COLLECTION_METHODS.map(([n, d]) => item(n, K.Method, `${d}${d ? ' ' : ''}(collection van ${m.name})`)) }
+            return { suggestions: COLLECTION_METHODS.map(([n, d]) => item(n, K.Method, `${d && t(d)}${d ? ' ' : ''}${t('(collection of {model})', { model: m.name })}`)) }
           return { suggestions: [] }
         }
 
         // 4. Een woord met hoofdletter: modelnamen.
         if (/^[A-Z]/.test(word.word))
-          return { suggestions: active.models.map((m) => item(m.name, K.Class, m.table ? `tabel ${m.table}` : m.class)) }
+          return { suggestions: active.models.map((m) => item(m.name, K.Class, m.table ? t('table {name}', { name: m.table }) : m.class)) }
         return { suggestions: [] }
       } catch {
         return { suggestions: [] }

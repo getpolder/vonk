@@ -1,4 +1,5 @@
 /** Hulpfuncties om resultaten als tabel te tonen en sites te vergelijken. Puur, zonder React. */
+import { locale, t } from '@shared/i18n'
 
 export type Cell = unknown
 
@@ -42,14 +43,14 @@ export function toTable(json: unknown): TableData | null {
       }
     }
     if (json.every((v) => !isPlainObject(v) && !Array.isArray(v))) {
-      return { columns: ['#', 'waarde'], rows: json.slice(0, MAX_ROWS).map((v, i) => [i, v]), total: json.length, shape: 'scalars' }
+      return { columns: ['#', t('value')], rows: json.slice(0, MAX_ROWS).map((v, i) => [i, v]), total: json.length, shape: 'scalars' }
     }
     return null
   }
   if (isPlainObject(json)) {
     const entries = Object.entries(json)
     if (!entries.length) return null
-    return { columns: ['veld', 'waarde'], rows: entries.slice(0, MAX_ROWS).map(([k, v]) => [k, v]), total: entries.length, shape: 'record' }
+    return { columns: [t('field'), t('value')], rows: entries.slice(0, MAX_ROWS).map(([k, v]) => [k, v]), total: entries.length, shape: 'record' }
   }
   return null
 }
@@ -67,7 +68,7 @@ export function compareCells(a: Cell, b: Cell): number {
   if (a === null || a === undefined) return 1
   if (b === null || b === undefined) return -1
   if (typeof a === 'number' && typeof b === 'number') return a - b
-  return formatCell(a).localeCompare(formatCell(b), 'nl', { numeric: true, sensitivity: 'base' })
+  return formatCell(a).localeCompare(formatCell(b), locale(), { numeric: true, sensitivity: 'base' })
 }
 
 /** Vlakt een waarde af tot pad → string, voor vergelijken. */
@@ -80,7 +81,7 @@ export function flatten(value: unknown, max = 3000): Map<string, string> {
     } else if (depth < 8 && isPlainObject(v) && Object.keys(v).length) {
       for (const [k, x] of Object.entries(v)) walk(x, path ? `${path}.${k}` : k, depth + 1)
     } else {
-      out.set(path || '(waarde)', v === undefined ? 'undefined' : typeof v === 'string' ? v : JSON.stringify(v))
+      out.set(path || t('(value)'), v === undefined ? 'undefined' : typeof v === 'string' ? v : JSON.stringify(v))
     }
   }
   walk(value, '', 0)

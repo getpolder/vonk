@@ -11,6 +11,7 @@ import {
   type RefObject
 } from 'react'
 import { createPortal } from 'react-dom'
+import { t } from '@shared/i18n'
 import type { Site } from '@shared/types'
 
 export const isMac = navigator.platform.toLowerCase().includes('mac')
@@ -76,20 +77,33 @@ export function Segmented<T extends string>(props: {
   )
 }
 
-const ENV_META: Record<Site['environment'], { label: string; tone: string }> = {
-  production: { label: 'Productie', tone: 'danger' },
-  staging: { label: 'Staging', tone: 'warn' },
-  development: { label: 'Development', tone: 'info' },
-  local: { label: 'Lokaal', tone: 'ok' }
+const ENV_TONE: Record<Site['environment'], string> = {
+  production: 'danger',
+  staging: 'warn',
+  development: 'info',
+  local: 'ok'
+}
+
+/** Label van een omgeving in de huidige taal. */
+export function envLabel(env: Site['environment']): string {
+  switch (env) {
+    case 'production':
+      return t('Production')
+    case 'staging':
+      return t('Staging')
+    case 'development':
+      return t('Development')
+    case 'local':
+      return t('Local')
+  }
 }
 
 export function EnvBadge({ env }: { env: Site['environment'] }) {
-  const m = ENV_META[env]
-  return <span className={`badge ${m.tone}`}>{m.label}</span>
+  return <span className={`badge ${ENV_TONE[env]}`}>{envLabel(env)}</span>
 }
 
 export function EnvDot({ env }: { env: Site['environment'] }) {
-  return <span className={`dot ${ENV_META[env].tone}`} title={ENV_META[env].label} />
+  return <span className={`dot ${ENV_TONE[env]}`} title={envLabel(env)} />
 }
 
 export function Empty(props: { icon: ReactNode; title: string; children?: ReactNode; actions?: ReactNode }) {
@@ -195,7 +209,7 @@ export function MenuButton(props: {
         ref={ref}
         type="button"
         className={`btn ${props.label ? '' : 'icon'} ${props.size ?? ''} ghost`}
-        title={props.title ?? 'Meer acties'}
+        title={props.title ?? t('More actions')}
         onClick={() => setOpen(!open)}
       >
         {props.label ?? <MoreHorizontal />}
@@ -296,7 +310,7 @@ const FeedbackContext = createContext<FeedbackApi | null>(null)
 
 export function useFeedback(): FeedbackApi {
   const ctx = useContext(FeedbackContext)
-  if (!ctx) throw new Error('FeedbackProvider ontbreekt')
+  if (!ctx) throw new Error('FeedbackProvider is missing')
   return ctx
 }
 
@@ -320,7 +334,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   const api: FeedbackApi = {
     confirm: (opts) => new Promise((resolve) => setConfirmState({ ...opts, resolve })),
     toast,
-    copy: (text, what = 'Gekopieerd naar klembord') => {
+    copy: (text, what = t('Copied to clipboard')) => {
       void navigator.clipboard.writeText(text).then(() => toast(what, 'info'))
     }
   }
@@ -344,10 +358,10 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
           footer={
             <>
               <button className="btn" onClick={() => finish(false)}>
-                Annuleren
+                {t('Cancel')}
               </button>
               <button className={`btn ${confirmState.danger ? 'danger' : 'primary'}`} autoFocus onClick={() => finish(true)}>
-                {confirmState.confirmLabel ?? 'Doorgaan'}
+                {confirmState.confirmLabel ?? t('Continue')}
               </button>
             </>
           }
@@ -374,7 +388,7 @@ export function CopyButton({ text, label, size }: { text: string; label?: string
     <button
       type="button"
       className={`btn ${size ?? 'sm'} ${label ? '' : 'icon'} ghost copy`}
-      title="Kopiëren"
+      title={t('Copy')}
       onClick={() => {
         void navigator.clipboard.writeText(text)
         setDone(true)

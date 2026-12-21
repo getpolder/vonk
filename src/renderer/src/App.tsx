@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { StateSnapshot } from '@shared/api'
+import { getLanguage, setLanguage, t, tn } from '@shared/i18n'
 import { LOCAL_SERVER_ID, type ThemePreference } from '@shared/types'
 import { ApprovalDialog } from './components/ApprovalDialog'
 import { CommandPalette, type Command } from './components/CommandPalette'
@@ -45,15 +46,21 @@ const NAV: { id: View; label: string; icon: ReactNode; section: 'work' | 'manage
   { id: 'logs', label: 'Logs', icon: <ScrollText />, section: 'work' },
   { id: 'servers', label: 'Servers', icon: <ServerIcon />, section: 'manage' },
   { id: 'agents', label: 'Agents', icon: <Bot />, section: 'manage' },
-  { id: 'activity', label: 'Activiteit', icon: <History />, section: 'manage' }
+  { id: 'activity', label: 'Activity', icon: <History />, section: 'manage' }
 ]
 
 const THEME_ICON: Record<ThemePreference, ReactNode> = { system: <Monitor />, light: <Sun />, dark: <Moon /> }
-const THEME_LABEL: Record<ThemePreference, string> = { system: 'Systeem', light: 'Licht', dark: 'Donker' }
+const themeLabel = (p: ThemePreference): string => (p === 'system' ? t('System') : p === 'light' ? t('Light') : t('Dark'))
+/** Navigatielabels zijn Engelse bronteksten; vertalen bij het renderen. */
+const navLabel = (id: View): string =>
+  id === 'activity' ? t('Activity') : id === 'settings' ? t('Settings') : (NAV.find((n) => n.id === id)?.label ?? id)
 
 export function App() {
   const { state } = useVonkState()
-  if (!state) return <div className="loading">Vonk laden…</div>
+  if (!state) return <div className="loading">{t('Loading Vonk…')}</div>
+  // Taal vóór het renderen zetten: alle t()-aanroepen hieronder gebruiken die direct.
+  setLanguage(state.data.settings.language)
+  document.documentElement.lang = getLanguage()
   return (
     <ThemeProvider preference={state.data.settings.theme ?? 'system'}>
       <FeedbackProvider>
@@ -142,11 +149,11 @@ function Shell({ state }: { state: StateSnapshot }) {
 
   const commands = useMemo<Command[]>(() => {
     const serverName = (id: string) =>
-      id === LOCAL_SERVER_ID ? 'lokaal' : state.data.servers.find((s) => s.id === id)?.name ?? ''
+      id === LOCAL_SERVER_ID ? t('local') : state.data.servers.find((s) => s.id === id)?.name ?? ''
     return [
       ...state.data.servers.map((s) => ({
         id: `term:${s.id}`,
-        group: 'Verbinden',
+        group: t('Connect'),
         label: s.name,
         hint: `${s.username}@${s.host}`,
         keywords: `ssh terminal ${s.group ?? ''}`,
@@ -155,7 +162,7 @@ function Shell({ state }: { state: StateSnapshot }) {
       })),
       ...state.data.sites.map((s) => ({
         id: `tinker:${s.id}`,
-        group: 'Tinker op site',
+        group: t('Tinker on site'),
         label: s.name,
         hint: serverName(s.serverId),
         keywords: `${s.environment} ${s.path}`,
@@ -164,7 +171,7 @@ function Shell({ state }: { state: StateSnapshot }) {
       })),
       ...state.data.sites.map((s) => ({
         id: `artisan:${s.id}`,
-        group: 'Artisan op site',
+        group: t('Artisan on site'),
         label: s.name,
         hint: serverName(s.serverId),
         keywords: `artisan ${s.environment}`,
@@ -182,15 +189,15 @@ function Shell({ state }: { state: StateSnapshot }) {
       })),
       ...state.data.servers.map((s) => ({
         id: `ext:${s.id}`,
-        group: 'Openen in eigen terminal',
+        group: t('Open in external terminal'),
         label: s.name,
-        hint: 'extern',
+        hint: t('external'),
         icon: <ExternalLink />,
         run: () => void window.vonk.openExternalSsh(s.id)
       })),
       ...state.data.servers.map((s) => ({
         id: `srv:${s.id}`,
-        group: 'Serverdetails',
+        group: t('Server details'),
         label: s.name,
         icon: <ServerIcon />,
         run: () => {
@@ -198,25 +205,25 @@ function Shell({ state }: { state: StateSnapshot }) {
           setView('servers')
         }
       })),
-      ...[...NAV, { id: 'settings' as View, label: 'Instellingen', icon: <SettingsIcon /> }].map((n) => ({
+      ...[...NAV, { id: 'settings' as View, label: 'Settings', icon: <SettingsIcon /> }].map((n) => ({
         id: `nav:${n.id}`,
-        group: 'Ga naar',
-        label: n.label,
+        group: t('Go to'),
+        label: navLabel(n.id),
         icon: n.icon,
         run: () => setView(n.id)
       })),
-      ...(['system', 'light', 'dark'] as ThemePreference[]).map((t) => ({
-        id: `theme:${t}`,
-        group: 'Weergave',
-        label: `Thema: ${THEME_LABEL[t]}`,
+      ...(['system', 'light', 'dark'] as ThemePreference[]).map((p) => ({
+        id: `theme:${p}`,
+        group: t('Appearance'),
+        label: t('Theme: {name}', { name: themeLabel(p) }),
         keywords: 'theme licht donker dark light',
-        icon: THEME_ICON[t],
-        run: () => setPreference(t)
+        icon: THEME_ICON[p],
+        run: () => setPreference(p)
       })),
       {
         id: 'sidebar',
-        group: 'Weergave',
-        label: collapsed ? 'Zijbalk uitklappen' : 'Zijbalk inklappen',
+        group: t('Appearance'),
+        label: collapsed ? t('Expand sidebar') : t('Collapse sidebar'),
         hint: `${MOD}B`,
         keywords: 'sidebar menu focus',
         icon: collapsed ? <PanelLeftOpen /> : <PanelLeftClose />,
@@ -235,31 +242,31 @@ function Shell({ state }: { state: StateSnapshot }) {
           </span>
           <span className="label">Vonk</span>
         </div>
-        <button className="search-trigger" onClick={() => setPalette(true)} title={collapsed ? `Zoeken (${MOD}K)` : undefined}>
+        <button className="search-trigger" onClick={() => setPalette(true)} title={collapsed ? t('Search ({shortcut})', { shortcut: `${MOD}K` }) : undefined}>
           <Search />
-          <span className="grow label">Zoeken…</span>
+          <span className="grow label">{t('Search…')}</span>
           <Kbd>{MOD}K</Kbd>
         </button>
                 {NAV.filter((n) => n.section === 'work').map((n) => (
-          <NavItem key={n.id} collapsed={collapsed} active={view === n.id} icon={n.icon} label={n.label} onClick={() => setView(n.id)}>
+          <NavItem key={n.id} collapsed={collapsed} active={view === n.id} icon={n.icon} label={navLabel(n.id)} onClick={() => setView(n.id)}>
             {n.id === 'terminal' && terminals.length > 0 && <span className="count">{terminals.length}</span>}
           </NavItem>
         ))}
         <div className="nav-gap" />
         {NAV.filter((n) => n.section === 'manage').map((n) => (
-          <NavItem key={n.id} collapsed={collapsed} active={view === n.id} icon={n.icon} label={n.label} onClick={() => setView(n.id)}>
+          <NavItem key={n.id} collapsed={collapsed} active={view === n.id} icon={n.icon} label={navLabel(n.id)} onClick={() => setView(n.id)}>
             {n.id === 'agents' && (
               <span className={`dot alert ${state.mcp.running ? 'ok' : state.data.settings.mcp.enabled ? 'danger' : ''}`} />
             )}
           </NavItem>
         ))}
         <div className="spacer" />
-        <NavItem collapsed={collapsed} active={view === 'settings'} icon={<SettingsIcon />} label="Instellingen" onClick={() => setView('settings')} />
+        <NavItem collapsed={collapsed} active={view === 'settings'} icon={<SettingsIcon />} label={t('Settings')} onClick={() => setView('settings')} />
         <NavItem
           active={false}
           icon={collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-          label="Inklappen"
-          tooltip={`${collapsed ? 'Zijbalk uitklappen' : 'Zijbalk inklappen'} (${MOD}B)`}
+          label={t('Collapse')}
+          tooltip={`${collapsed ? t('Expand sidebar') : t('Collapse sidebar')} (${MOD}B)`}
           onClick={toggleSidebar}
         />
       </nav>
@@ -301,24 +308,23 @@ function Shell({ state }: { state: StateSnapshot }) {
       </main>
 
       <footer className="statusbar">
-        <button onClick={() => setView('agents')} title="MCP-server">
+        <button onClick={() => setView('agents')} title={t('MCP server')}>
           <span className={`dot ${state.mcp.running ? 'ok' : state.data.settings.mcp.enabled ? 'danger' : ''}`} />
-          {state.mcp.running ? `MCP actief op poort ${state.data.settings.mcp.port}` : state.mcp.error ?? 'MCP uit'}
+          {state.mcp.running ? t('MCP running on port {port}', { port: state.data.settings.mcp.port }) : state.mcp.error ?? t('MCP off')}
         </button>
         <span>
-          {state.data.servers.length} server{state.data.servers.length === 1 ? '' : 's'} · {state.data.sites.length} site
-          {state.data.sites.length === 1 ? '' : 's'}
+          {tn(state.data.servers.length, '{n} server', '{n} servers')} · {tn(state.data.sites.length, '{n} site', '{n} sites')}
         </span>
         {view === 'tinker' && tinkerCtx && (
-          <span className="status-ctx" title="Van de laatste uitvoering">
+          <span className="status-ctx" title={t('From the last run')}>
             {tinkerCtx.label}
             {tinkerCtx.laravel && <span>Laravel {tinkerCtx.laravel}</span>}
             <span>PHP {tinkerCtx.php}</span>
           </span>
         )}
         <span className="spacer" />
-        <button onClick={cycleTheme} title="Thema wisselen">
-          {THEME_ICON[preference]} {THEME_LABEL[preference]}
+        <button onClick={cycleTheme} title={t('Switch theme')}>
+          {THEME_ICON[preference]} {themeLabel(preference)}
         </button>
       </footer>
 

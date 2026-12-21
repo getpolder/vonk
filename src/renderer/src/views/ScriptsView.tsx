@@ -10,6 +10,7 @@ import { TargetSelect } from '../components/TargetSelect'
 import { EDITOR_OPTIONS } from '../monaco'
 import { usePersistent } from '../state'
 import { useTheme } from '../theme'
+import { t } from '@shared/i18n'
 import { Empty, MenuButton, Segmented, Split, Switch, useFeedback } from '../ui'
 
 export type SnippetDraft = Omit<Snippet, 'id'> & { id?: string }
@@ -50,9 +51,9 @@ export function ScriptsView({ state, request }: { state: StateSnapshot; request:
   const confirmDiscard = async () =>
     !dirty ||
     (await feedback.confirm({
-      title: 'Wijzigingen weggooien?',
-      message: 'Dit script heeft niet-opgeslagen wijzigingen.',
-      confirmLabel: 'Weggooien',
+      title: t('Discard changes?'),
+      message: t('This script has unsaved changes.'),
+      confirmLabel: t('Discard'),
       danger: true
     }))
 
@@ -72,16 +73,16 @@ export function ScriptsView({ state, request }: { state: StateSnapshot; request:
   }, [request?.nonce])
 
   const save = async () => {
-    if (!draft.name.trim()) return feedback.toast('Geef het script een naam.', 'error')
+    if (!draft.name.trim()) return feedback.toast(t('Give the script a name.'), 'error')
     const s = await window.vonk.saveSnippet({ ...draft, group: draft.group?.trim() || undefined })
     setSelectedId(s.id)
     setDraft(s)
-    feedback.toast('Script opgeslagen')
+    feedback.toast(t('Script saved'))
   }
 
   const remove = async () => {
     if (!saved) return
-    const ok = await feedback.confirm({ title: `“${saved.name}” verwijderen?`, confirmLabel: 'Verwijderen', danger: true })
+    const ok = await feedback.confirm({ title: t('Delete “{name}”?', { name: saved.name }), confirmLabel: t('Delete'), danger: true })
     if (!ok) return
     await window.vonk.deleteSnippet(saved.id)
     setSelectedId(null)
@@ -95,7 +96,7 @@ export function ScriptsView({ state, request }: { state: StateSnapshot; request:
   )
 
   const run = async (values?: Record<string, string>) => {
-    if (!validTargets.length) return feedback.toast('Kies eerst waar het script moet draaien.', 'info')
+    if (!validTargets.length) return feedback.toast(t('Choose where the script should run first.'), 'info')
     if (!draft.body.trim()) return
     if (params.length && !values) return setAskParams(true)
     let body = draft.body
@@ -161,7 +162,7 @@ export function ScriptsView({ state, request }: { state: StateSnapshot; request:
     if (!sn || (sn.group?.trim() || '') === group) return
     await window.vonk.saveSnippet({ ...sn, group: group || undefined })
     if (id === selectedId) setDraft((d) => ({ ...d, group: group || undefined }))
-    feedback.toast(group ? `“${sn.name}” staat nu in ${group}` : `“${sn.name}” staat nu zonder groep`)
+    feedback.toast(group ? t('“{name}” is now in {group}', { name: sn.name, group }) : t('“{name}” is now ungrouped', { name: sn.name }))
   }
 
   const renameGroup = async (from: string, to: string) => {
@@ -208,7 +209,7 @@ export function ScriptsView({ state, request }: { state: StateSnapshot; request:
         <div className="title ellipsis">{sn.name}</div>
         <div className="sub ellipsis">{sn.description || sn.body.split('\n')[0]}</div>
       </div>
-      {sn.mcpExposed && <Bot size={14} className="subtle" aria-label="Beschikbaar voor agents" />}
+      {sn.mcpExposed && <Bot size={14} className="subtle" aria-label={t('Available to agents')} />}
     </button>
   )
   const results = draft.kind === 'shell' ? shellResults.length : tinkerResults.length
@@ -219,9 +220,9 @@ export function ScriptsView({ state, request }: { state: StateSnapshot; request:
         <div className="master-head">
           <div className="input-icon grow">
             <Search />
-            <input className="input sm" placeholder="Scripts zoeken" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input className="input sm" placeholder={t('Search scripts')} value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
-          <button className="btn sm icon" title="Nieuw script" onClick={() => open(null)}>
+          <button className="btn sm icon" title={t('New script')} onClick={() => open(null)}>
             <Plus />
           </button>
         </div>
@@ -247,16 +248,16 @@ export function ScriptsView({ state, request }: { state: StateSnapshot; request:
                       className="group-toggle"
                       onClick={() => toggleGroup(g)}
                       onDoubleClick={() => g && setRenamingGroup(g)}
-                      title={g ? 'Klik om in te klappen, dubbelklik om te hernoemen' : undefined}
+                      title={g ? t('Click to collapse, double-click to rename') : undefined}
                     >
                       <ChevronRight className={isCollapsed(g) ? '' : 'open'} />
-                      <span className="ellipsis">{g || 'Zonder groep'}</span>
+                      <span className="ellipsis">{g || t('Ungrouped')}</span>
                       <span className="group-count">{items.length}</span>
                     </button>
                   )}
                   <button
                     className="group-add"
-                    title={g ? `Nieuw script in ${g}` : 'Nieuw script'}
+                    title={g ? t('New script in {group}', { group: g }) : t('New script')}
                     onClick={() => open(null, { ...EMPTY, group: g || undefined })}
                   >
                     <Plus />
@@ -265,7 +266,7 @@ export function ScriptsView({ state, request }: { state: StateSnapshot; request:
                 {!isCollapsed(g) && items.map(renderItem)}
               </div>
             ))}
-          {!list.length && <div className="subtle small" style={{ padding: 10 }}>Geen scripts gevonden.</div>}
+          {!list.length && <div className="subtle small" style={{ padding: 10 }}>{t('No scripts found.')}</div>}
         </div>
       </aside>
 
@@ -274,16 +275,16 @@ export function ScriptsView({ state, request }: { state: StateSnapshot; request:
           <div className="row">
             <input
               className="title-input"
-              placeholder="Naam van het script"
+              placeholder={t('Script name')}
               value={draft.name}
               onChange={(e) => setDraft({ ...draft, name: e.target.value })}
             />
-            {dirty && <span className="dirty-dot" title="Niet opgeslagen" />}
-            <label className="group-field" title="Groep (map) in de bibliotheek">
+            {dirty && <span className="dirty-dot" title={t('Unsaved')} />}
+            <label className="group-field" title={t('Group (folder) in the library')}>
               <Folder />
               <input
                 list="script-groups"
-                placeholder="Geen groep"
+                placeholder={t('No group')}
                 value={draft.group ?? ''}
                 onChange={(e) => setDraft({ ...draft, group: e.target.value || undefined })}
               />
@@ -297,7 +298,7 @@ export function ScriptsView({ state, request }: { state: StateSnapshot; request:
           </div>
           <input
             className="desc-input small"
-            placeholder="Korte omschrijving (ook zichtbaar voor agents)"
+            placeholder={t('Short description (also visible to agents)')}
             value={draft.description ?? ''}
             onChange={(e) => setDraft({ ...draft, description: e.target.value })}
           />
@@ -314,31 +315,31 @@ export function ScriptsView({ state, request }: { state: StateSnapshot; request:
           <Switch
             checked={draft.mcpExposed}
             onChange={(mcpExposed) => setDraft({ ...draft, mcpExposed })}
-            label="Beschikbaar voor agents"
-            title="Agents mogen dit script via MCP zien en uitvoeren (volgens de rechten van het doel)"
+            label={t('Available to agents')}
+            title={t("Agents may see and run this script via MCP (subject to the target's permissions)")}
           />
           <span className="spacer" />
           <button className="btn" disabled={!dirty} onClick={save}>
-            Opslaan
+            {t('Save')}
           </button>
           <MenuButton
             items={[
               {
-                label: 'Dupliceren',
+                label: t('Duplicate'),
                 icon: <Copy />,
                 disabled: !saved,
-                onSelect: () => void open(null, { ...draft, id: undefined, name: `${draft.name} (kopie)` })
+                onSelect: () => void open(null, { ...draft, id: undefined, name: t('{name} (copy)', { name: draft.name }) })
               },
               'separator',
-              { label: 'Verwijderen', icon: <Trash2 />, danger: true, disabled: !saved, onSelect: remove }
+              { label: t('Delete'), icon: <Trash2 />, danger: true, disabled: !saved, onSelect: remove }
             ]}
           />
         </div>
         {draft.kind === 'tinker' && looksLikeShell(draft.body) && (
           <div className="callout warn kind-hint">
-            <span className="grow">Dit lijkt een shell-commando, maar het script staat op Tinker en wordt als PHP uitgevoerd.</span>
+            <span className="grow">{t('This looks like a shell command, but the script is set to Tinker and will run as PHP.')}</span>
             <button type="button" className="btn" onClick={() => setDraft({ ...draft, kind: 'shell' })}>
-              Omzetten naar Shell
+              {t('Convert to Shell')}
             </button>
           </div>
         )}
@@ -360,28 +361,28 @@ export function ScriptsView({ state, request }: { state: StateSnapshot; request:
           second={
             <div className="results-pane">
               <div className="toolbar sub">
-                <span className="small muted">Uitvoeren op</span>
+                <span className="small muted">{t('Run on')}</span>
                 <TargetSelect state={state} value={validTargets} onChange={setTargets} sitesOnly={draft.kind === 'tinker'} />
                 <button className="btn primary" disabled={running || !draft.body.trim()} onClick={() => void run()}>
                   {running ? <span className="spinner" /> : <Play />}
-                  {running ? 'Bezig…' : params.length ? 'Uitvoeren…' : 'Uitvoeren'}
+                  {running ? t('Running…') : params.length ? t('Run…') : t('Run')}
                 </button>
                 <span className="spacer" />
                 {params.length > 0 && (
-                  <span className="subtle small" style={{ fontFamily: "var(--mono)" }} title="Parameters worden bij uitvoeren gevraagd">
+                  <span className="subtle small" style={{ fontFamily: "var(--mono)" }} title={t('Parameters are asked for when running')}>
                     {params.map((p) => `{{${p.name}}}`).join(' ')}
                   </span>
                 )}
                 {!params.length && (
-                  <span className="subtle small" title="Gebruik {{naam}}, {{naam:int}} of {{naam=standaard}} voor parameters">
-                    {draft.kind === 'shell' ? 'Server: home-map · site: projectmap' : 'Draait binnen de Laravel-app'}
+                  <span className="subtle small" title={t('Use {{name}}, {{name:int}} or {{name=default}} for parameters')}>
+                    {draft.kind === 'shell' ? t('Server: home directory · site: project directory') : t('Runs inside the Laravel app')}
                   </span>
                 )}
               </div>
               <div className="results">
                 {!results && !running && (
-                  <Empty icon={<FileCode2 />} title="Nog niet uitgevoerd">
-                    Kies één of meer doelen; het script draait overal tegelijk.
+                  <Empty icon={<FileCode2 />} title={t('Not run yet')}>
+                    {t('Choose one or more targets; the script runs on all of them at once.')}
                   </Empty>
                 )}
                 {shellResults.map((r, i) => (

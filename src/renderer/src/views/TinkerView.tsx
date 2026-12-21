@@ -24,10 +24,11 @@ import { EDITOR_OPTIONS } from '../monaco'
 import { useSiteSchema } from '../schema'
 import { usePersistent } from '../state'
 import { useTheme } from '../theme'
+import { locale, t, tn } from '@shared/i18n'
 import { EnvDot, Empty, Kbd, MenuButton, MOD, Segmented, Split, Switch, useFeedback } from '../ui'
 
-const STARTER = `// ${MOD}+Enter voert uit; met een selectie alleen dat deel.
-// De waarde van de laatste expressie wordt getoond.
+const starter = () => `${t('// {mod}+Enter runs the code; with a selection only that part.', { mod: MOD })}
+${t('// The value of the last expression is shown.')}
 User::query()->latest()->limit(5)->get(['id', 'name', 'email']);
 `
 
@@ -64,9 +65,9 @@ function initialTabs(): TinkerTab[] {
   try {
     const code = localStorage.getItem('vonk:tinker:code')
     const targets = localStorage.getItem('vonk:tinker:targets')
-    return [{ id: newId(), code: code ? JSON.parse(code) : STARTER, targets: targets ? JSON.parse(targets) : [] }]
+    return [{ id: newId(), code: code ? JSON.parse(code) : starter(), targets: targets ? JSON.parse(targets) : [] }]
   } catch {
-    return [{ id: newId(), code: STARTER, targets: [] }]
+    return [{ id: newId(), code: starter(), targets: [] }]
   }
 }
 
@@ -114,10 +115,10 @@ export function TinkerView(props: {
   useEffect(() => setActiveSchema(schema), [schema])
   useEffect(() => () => setActiveSchema(null), [])
 
-  const tabTitle = (t: TinkerTab) => {
-    if (t.title) return t.title
-    const s = t.targets.map(siteOf).filter(Boolean) as Site[]
-    if (!s.length) return 'Nieuw'
+  const tabTitle = (tb: TinkerTab) => {
+    if (tb.title) return tb.title
+    const s = tb.targets.map(siteOf).filter(Boolean) as Site[]
+    if (!s.length) return t('New')
     return s.length === 1 ? s[0].name : `${s[0].name} +${s.length - 1}`
   }
   // Tabbladen met dezelfde naam krijgen een volgnummer, zodat ze uit elkaar te houden zijn.
@@ -184,9 +185,11 @@ export function TinkerView(props: {
     if (enforced.length) return
     if (!v && defaultOn.length) {
       const ok = await feedback.confirm({
-        title: 'Rollback uitzetten?',
-        message: `Voor ${defaultOn.map((s) => s.name).join(', ')} staat rollback standaard aan. Zonder rollback worden databasewijzigingen echt doorgevoerd.`,
-        confirmLabel: 'Rollback uitzetten',
+        title: t('Turn off rollback?'),
+        message: t('Rollback is on by default for {sites}. Without rollback, database changes are actually committed.', {
+          sites: defaultOn.map((s) => s.name).join(', ')
+        }),
+        confirmLabel: t('Turn off rollback'),
         danger: true
       })
       if (!ok) return
@@ -196,13 +199,13 @@ export function TinkerView(props: {
 
   const runTab = async (selection?: string, startLine = 1) => {
     if (isRunning) return
-    if (!targets.length) return feedback.toast('Kies eerst een site om op uit te voeren.', 'info')
+    if (!targets.length) return feedback.toast(t('Choose a site to run on first.'), 'info')
     const body = selection?.trim() ? selection : tab.code
     if (prodSites.length > 1 && !rollback) {
       const ok = await feedback.confirm({
-        title: `Uitvoeren op ${prodSites.length} productiesites?`,
+        title: t('Run on {n} production sites?', { n: prodSites.length }),
         message: prodSites.map((s) => s.name).join(', '),
-        confirmLabel: 'Uitvoeren',
+        confirmLabel: t('Run'),
         danger: true
       })
       if (!ok) return
@@ -234,7 +237,7 @@ export function TinkerView(props: {
     props.onContext?.(
       withEnv?.result?.env
         ? {
-            label: run!.results.length > 1 ? `${run!.results.length} sites` : withEnv.label,
+            label: run!.results.length > 1 ? t('{n} sites', { n: run!.results.length }) : withEnv.label,
             laravel: withEnv.result.env.laravel,
             php: withEnv.result.env.php
           }
@@ -297,13 +300,13 @@ export function TinkerView(props: {
 
   const noSites = !state.data.sites.length
   const canCompare = (run?.results.length ?? 0) > 1
-  const schemaLabel = useMemo(() => {
+  const schemaLabel = (() => {
     if (!schemaTarget) return null
-    if (schemaLoading) return 'Schema laden…'
-    if (schemaError) return 'Geen autocomplete'
-    if (schema) return `${schema.models.length} modellen`
+    if (schemaLoading) return t('Loading schema…')
+    if (schemaError) return t('No autocomplete')
+    if (schema) return tn(schema.models.length, '{n} model', '{n} models')
     return null
-  }, [schemaTarget, schemaLoading, schemaError, schema])
+  })()
 
   const onTabMouseDown = (e: MouseEvent, id: string) => {
     if (e.button === 1) {
@@ -315,27 +318,27 @@ export function TinkerView(props: {
   return (
     <>
       <div className="tinker-tabs" role="tablist">
-        {tabs.map((t) => {
-          const tSites = t.targets.map(siteOf).filter(Boolean) as Site[]
+        {tabs.map((tb) => {
+          const tSites = tb.targets.map(siteOf).filter(Boolean) as Site[]
           return (
             <div
-              key={t.id}
+              key={tb.id}
               role="tab"
-              aria-selected={t.id === tab.id}
-              className={`tinker-tab ${t.id === tab.id ? 'active' : ''}`}
-              onClick={() => setActiveId(t.id)}
-              onMouseDown={(e) => onTabMouseDown(e, t.id)}
-              onDoubleClick={() => setRenaming(t.id)}
-              title="Dubbelklik om te hernoemen"
+              aria-selected={tb.id === tab.id}
+              className={`tinker-tab ${tb.id === tab.id ? 'active' : ''}`}
+              onClick={() => setActiveId(tb.id)}
+              onMouseDown={(e) => onTabMouseDown(e, tb.id)}
+              onDoubleClick={() => setRenaming(tb.id)}
+              title={t('Double-click to rename')}
             >
               {tSites.length > 0 && <EnvDot env={tSites.some((s) => s.environment === 'production') ? 'production' : tSites[0].environment} />}
-              {renaming === t.id ? (
+              {renaming === tb.id ? (
                 <input
                   className="tab-rename"
                   autoFocus
-                  defaultValue={tabTitle(t)}
+                  defaultValue={tabTitle(tb)}
                   onClick={(e) => e.stopPropagation()}
-                  onBlur={(e) => (updateTab(t.id, { title: e.target.value.trim() || undefined }), setRenaming(null))}
+                  onBlur={(e) => (updateTab(tb.id, { title: e.target.value.trim() || undefined }), setRenaming(null))}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
                     if (e.key === 'Escape') setRenaming(null)
@@ -343,17 +346,17 @@ export function TinkerView(props: {
                 />
               ) : (
                 <span className="ellipsis">
-                  {tabTitle(t)}
-                  {tabNumbers.get(t.id) ? <span className="tab-num"> {tabNumbers.get(t.id)}</span> : null}
+                  {tabTitle(tb)}
+                  {tabNumbers.get(tb.id) ? <span className="tab-num"> {tabNumbers.get(tb.id)}</span> : null}
                 </span>
               )}
-              {running.has(t.id) && <span className="spinner tiny" />}
+              {running.has(tb.id) && <span className="spinner tiny" />}
               <button
                 className="tab-close"
-                title="Sluiten"
+                title={t('Close')}
                 onClick={(e) => {
                   e.stopPropagation()
-                  closeTab(t.id)
+                  closeTab(tb.id)
                 }}
               >
                 <X />
@@ -361,7 +364,7 @@ export function TinkerView(props: {
             </div>
           )
         })}
-        <button className="tab-add" title={`Nieuw tabblad (${MOD}T)`} onClick={() => addTab()}>
+        <button className="tab-add" title={t('New tab ({shortcut})', { shortcut: `${MOD}T` })} onClick={() => addTab()}>
           <Plus />
         </button>
       </div>
@@ -373,9 +376,9 @@ export function TinkerView(props: {
           onChange={(t) => updateTab(tab.id, { targets: t, rollback: undefined })}
           sitesOnly
         />
-        <button className="btn primary" disabled={isRunning} onClick={() => runTab()} title={`Uitvoeren (${MOD}↵)`}>
+        <button className="btn primary" disabled={isRunning} onClick={() => runTab()} title={t('Run ({shortcut})', { shortcut: `${MOD}↵` })}>
           {isRunning ? <span className="spinner" /> : <Play />}
-          {isRunning ? 'Bezig…' : 'Uitvoeren'}
+          {isRunning ? t('Running…') : t('Run')}
         </button>
         <Switch
           checked={rollback}
@@ -389,33 +392,33 @@ export function TinkerView(props: {
           }
           title={
             enforced.length
-              ? `Afgedwongen voor ${enforced.map((s) => s.name).join(', ')}`
-              : 'Draai alle databasewijzigingen na afloop terug'
+              ? t('Enforced for {sites}', { sites: enforced.map((s) => s.name).join(', ') })
+              : t('Roll back all database changes afterwards')
           }
         />
-        <Switch checked={queries} onChange={setQueries} label="Queries" title="Log uitgevoerde SQL-queries" />
+        <Switch checked={queries} onChange={setQueries} label="Queries" title={t('Log executed SQL queries')} />
         <span className="spacer" />
         {schemaLabel && (
-          <span className="subtle small schema-label" title={schemaError ?? 'Autocomplete op basis van de modellen van de site'}>
+          <span className="subtle small schema-label" title={schemaError ?? t("Autocomplete based on the site's models")}>
             {schemaLoading && <span className="spinner tiny" />}
             {schemaLabel}
           </span>
         )}
         <MenuButton
           items={[
-            { label: 'Opslaan als script', icon: <BookmarkPlus />, onSelect: () => props.onSaveSnippet(tab.code) },
-            schemaTarget && { label: 'Autocomplete verversen', icon: <RefreshCw />, onSelect: () => void refreshSchema() },
-            { label: 'Editor leegmaken', icon: <Eraser />, onSelect: () => updateTab(tab.id, { code: '' }) }
+            { label: t('Save as script'), icon: <BookmarkPlus />, onSelect: () => props.onSaveSnippet(tab.code) },
+            schemaTarget && { label: t('Refresh autocomplete'), icon: <RefreshCw />, onSelect: () => void refreshSchema() },
+            { label: t('Clear editor'), icon: <Eraser />, onSelect: () => updateTab(tab.id, { code: '' }) }
           ]}
         />
       </div>
       {prodSites.length > 0 && (
         <div className={`env-banner ${rollback ? 'safe' : ''}`}>
           {rollback ? <ShieldCheck /> : <AlertTriangle />}
-          <strong>Productie</strong>
+          <strong>{t('Production')}</strong>
           <span>
             {prodSites.map((s) => s.name).join(', ')}
-            {rollback ? ' · rollback aan, databasewijzigingen worden teruggedraaid' : ''}
+            {rollback ? ` · ${t('rollback on, database changes are rolled back')}` : ''}
           </span>
         </div>
       )}
@@ -444,17 +447,17 @@ export function TinkerView(props: {
                   value={view}
                   onChange={setView}
                   options={[
-                    { value: 'sites', label: 'Per site' },
-                    { value: 'compare', label: 'Vergelijken' }
+                    { value: 'sites', label: t('Per site') },
+                    { value: 'compare', label: t('Compare') }
                   ]}
                 />
               ) : (
-                <strong className="small">Resultaat</strong>
+                <strong className="small">{t('Result')}</strong>
               )}
               {run && (
                 <span className="subtle small">
-                  {run.partial ? 'selectie · ' : ''}
-                  {run.at.toLocaleTimeString('nl-NL')}
+                  {run.partial ? `${t('selection')} · ` : ''}
+                  {run.at.toLocaleTimeString(locale())}
                 </span>
               )}
               <span className="spacer" />
@@ -463,12 +466,12 @@ export function TinkerView(props: {
                   className="btn sm ghost"
                   onClick={() => (setRuns(({ [tab.id]: _drop, ...r }) => r), editorRef.current?.marks.clear())}
                 >
-                  Wissen
+                  {t('Clear')}
                 </button>
               )}
               <button
                 className="btn sm ghost icon"
-                title={layout === 'right' ? 'Resultaten onder de editor' : 'Resultaten naast de editor'}
+                title={layout === 'right' ? t('Results below the editor') : t('Results beside the editor')}
                 onClick={() => setLayout(layout === 'right' ? 'bottom' : 'right')}
               >
                 {layout === 'right' ? <PanelBottom /> : <PanelRight />}
@@ -477,7 +480,7 @@ export function TinkerView(props: {
             <div className="results">
               {isRunning && !run && (
                 <div className="row subtle">
-                  <span className="spinner" /> Uitvoeren op {targets.length} site{targets.length > 1 ? 's' : ''}…
+                  <span className="spinner" /> {tn(targets.length, 'Running on {n} site…', 'Running on {n} sites…')}
                 </div>
               )}
               {!isRunning &&
@@ -485,18 +488,18 @@ export function TinkerView(props: {
                 (noSites ? (
                   <Empty
                     icon={<TerminalIcon />}
-                    title="Nog geen Laravel-sites"
+                    title={t('No Laravel sites yet')}
                     actions={
                       <button className="btn primary" onClick={props.onGoServers}>
-                        Site toevoegen
+                        {t('Add site')}
                       </button>
                     }
                   >
-                    Voeg een server en het pad naar je Laravel-project toe om code uit te voeren.
+                    {t('Add a server and the path to your Laravel project to run code.')}
                   </Empty>
                 ) : (
-                  <Empty icon={<Zap />} title="Klaar om uit te voeren">
-                    Kies een site en druk op <Kbd>{MOD}↵</Kbd>. Met meerdere sites kun je de uitkomsten vergelijken.
+                  <Empty icon={<Zap />} title={t('Ready to run')}>
+                    {t('Choose a site and press')} <Kbd>{MOD}↵</Kbd>. {t('With multiple sites you can compare the results.')}
                   </Empty>
                 ))}
               {run && canCompare && view === 'compare' && <ComparePanel outcomes={run.results} />}

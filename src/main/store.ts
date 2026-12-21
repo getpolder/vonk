@@ -1,3 +1,4 @@
+import { DEFAULT_LANGUAGE, setLanguage, t } from '@shared/i18n'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -15,28 +16,28 @@ const DEFAULT_SNIPPETS: Omit<Snippet, 'id'>[] = [
     name: 'Laravel about',
     kind: 'shell',
     body: 'php artisan about',
-    description: 'Versies, drivers en cache-status van de applicatie.',
+    description: 'Versions, drivers and cache status of the application.',
     mcpExposed: true
   },
   {
-    name: 'Schijfruimte & load',
+    name: 'Disk space & load',
     kind: 'shell',
     body: 'df -h / && echo && uptime && echo && free -m',
-    description: 'Snel overzicht van de servergezondheid.',
+    description: 'Quick overview of server health.',
     mcpExposed: true
   },
   {
-    name: 'Mislukte jobs',
+    name: 'Failed jobs',
     kind: 'tinker',
     body: "DB::table('failed_jobs')->latest('failed_at')->limit(10)->get(['id', 'queue', 'failed_at', 'exception'])\n    ->map(fn ($j) => [...(array) $j, 'exception' => str($j->exception)->before(\"\\n\")->limit(200)->toString()]);",
-    description: 'De laatste 10 mislukte queue jobs.',
+    description: 'The last 10 failed queue jobs.',
     mcpExposed: true
   },
   {
     name: 'Optimize clear',
     kind: 'shell',
     body: 'php artisan optimize:clear',
-    description: 'Leeg config-, route-, view- en event-cache.',
+    description: 'Clear the config, route, view and event cache.',
     mcpExposed: false
   }
 ]
@@ -48,6 +49,7 @@ export function defaultData(): AppData {
     snippets: DEFAULT_SNIPPETS.map((s) => ({ ...s, id: randomUUID() })),
     settings: {
       theme: 'system',
+      language: DEFAULT_LANGUAGE,
       mcp: { enabled: true, port: 7811, token: randomBytes(24).toString('base64url') },
       execTimeoutSec: 120
     }
@@ -72,6 +74,7 @@ export class Store {
     mkdirSync(dir, { recursive: true })
     this.data = this.readJson<AppData>('data.json') ?? defaultData()
     this.data = { ...defaultData(), ...this.data, settings: { ...defaultData().settings, ...this.data.settings } }
+    setLanguage(this.data.settings.language)
     this.secrets = this.readJson<Record<string, string>>('secrets.json') ?? {}
     this.activity = this.readJson<ActivityEntry[]>('activity.json') ?? []
     this.persist()
@@ -186,6 +189,7 @@ export class Store {
   // --- settings ---
   updateSettings(patch: Partial<AppData['settings']>): void {
     this.data.settings = { ...this.data.settings, ...patch, mcp: { ...this.data.settings.mcp, ...patch.mcp } }
+    setLanguage(this.data.settings.language)
     this.changed()
   }
 
@@ -204,9 +208,7 @@ export class Store {
       delete this.secrets[key]
     } else {
       if (!this.crypto.isAvailable())
-        throw new Error(
-          'Veilige opslag (keychain) is niet beschikbaar op dit systeem. Gebruik een SSH-key of SSH-agent.'
-        )
+        throw new Error(t('Secure storage (keychain) is not available on this system. Use an SSH key or SSH agent.'))
       this.secrets[key] = this.crypto.encrypt(value)
     }
     this.writeJson('secrets.json', this.secrets)

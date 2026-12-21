@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { StateSnapshot } from '@shared/api'
+import { t } from '@shared/i18n'
 import { LOCAL_SERVER_ID, type Server, type Site, type Target } from '@shared/types'
 
 export function useVonkState(): { state: StateSnapshot | null; refresh: () => Promise<void> } {
@@ -18,7 +19,7 @@ export function useVonkState(): { state: StateSnapshot | null; refresh: () => Pr
 }
 
 export function serverName(state: StateSnapshot, serverId: string): string {
-  if (serverId === LOCAL_SERVER_ID) return 'Lokaal'
+  if (serverId === LOCAL_SERVER_ID) return t('Local')
   return state.data.servers.find((s) => s.id === serverId)?.name ?? '?'
 }
 
@@ -38,7 +39,7 @@ export function targetLabel(state: StateSnapshot, t: Target): string {
 export function groupedTargets(state: StateSnapshot): { server: Pick<Server, 'id' | 'name' | 'group'>; sites: Site[] }[] {
   const groups: { server: Pick<Server, 'id' | 'name' | 'group'>; sites: Site[] }[] = []
   const localSites = state.data.sites.filter((s) => s.serverId === LOCAL_SERVER_ID)
-  if (localSites.length) groups.push({ server: { id: LOCAL_SERVER_ID, name: 'Lokaal' }, sites: localSites })
+  if (localSites.length) groups.push({ server: { id: LOCAL_SERVER_ID, name: t('Local') }, sites: localSites })
   for (const server of [...state.data.servers].sort((a, b) =>
     `${a.group ?? ''}${a.name}`.localeCompare(`${b.group ?? ''}${b.name}`)
   ))

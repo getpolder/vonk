@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, CheckCircle2, XCircle } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import type { ExecResult, RunOutcome, TinkerResult } from '@shared/types'
+import { t, tn } from '@shared/i18n'
 import { compare, compareCells, formatCell, toTable, type TableData } from '../data'
 import { usePersistent } from '../state'
 import { CopyButton, Switch } from '../ui'
@@ -37,7 +38,7 @@ export function ExecResultCard({ outcome }: { outcome: RunOutcome<ExecResult> })
       {outcome.error && <pre className="output error selectable">{outcome.error}</pre>}
       {r?.stdout && <pre className="output selectable">{r.stdout}</pre>}
       {r?.stderr && <pre className="output error selectable">{r.stderr}</pre>}
-      {r && !r.stdout && !r.stderr && <div className="output empty">Geen output</div>}
+      {r && !r.stdout && !r.stderr && <div className="output empty">{t('No output')}</div>}
     </div>
   )
 }
@@ -78,8 +79,8 @@ export function TinkerResultCard({
 
   const tabs: [Tab, string][] = r
     ? ([
-        ['dump', 'Resultaat'],
-        table && ['table', table.shape === 'record' ? 'Velden' : `Tabel (${table.total})`],
+        ['dump', t('Result')],
+        table && ['table', table.shape === 'record' ? t('Fields') : t('Table ({n})', { n: table.total })],
         hasJson && ['json', 'JSON'],
         r.output && ['output', 'Output'],
         r.queries.length > 0 && ['queries', `Queries (${r.queries.length})`]
@@ -103,8 +104,8 @@ export function TinkerResultCard({
         {r && (
           <>
             {r.type && <code title={r.type}>{r.type.split('\\').pop()}</code>}
-            {r.exited && <span title="Gestopt met dd() of exit">dd()</span>}
-            {r.rolledBack && <span className="badge warn">teruggedraaid</span>}
+            {r.exited && <span title={t('Stopped with dd() or exit')}>dd()</span>}
+            {r.rolledBack && <span className="badge warn">{t('rolled back')}</span>}
             <span>{ms(r.durationMs)}</span>
             {r.memoryPeakMb > 0 && <span>{r.memoryPeakMb} MB</span>}
           </>
@@ -118,7 +119,7 @@ export function TinkerResultCard({
           </div>
           {r.error.file && r.error.class !== 'VonkRunnerError' && (
             <div className="loc">
-              {r.error.file.includes("eval()'d code") ? 'Jouw code' : r.error.file}, regel {r.error.line}
+              {t('{file}, line {line}', { file: r.error.file.includes("eval()'d code") ? t('Your code') : r.error.file, line: r.error.line })}
             </div>
           )}
           {r.error.trace && (
@@ -129,7 +130,7 @@ export function TinkerResultCard({
           )}
           {r.raw?.stdout && (
             <details className="disclosure">
-              <summary className="small">Ruwe output</summary>
+              <summary className="small">{t('Raw output')}</summary>
               <pre style={{ marginTop: 6 }}>{r.raw.stdout}</pre>
             </details>
           )}
@@ -151,11 +152,11 @@ export function TinkerResultCard({
               {showLines && b.line && (
                 <button
                   className="line-ref"
-                  title={onLine ? 'Naar deze regel in de editor' : undefined}
+                  title={onLine ? t('Go to this line in the editor') : undefined}
                   disabled={!onLine}
                   onClick={() => b.line && onLine?.(b.line)}
                 >
-                  regel {b.line}
+                  {t('line {line}', { line: b.line })}
                 </button>
               )}
               <pre className="output selectable">{b.text}</pre>
@@ -220,7 +221,7 @@ export function DataTable({ table }: { table: TableData }) {
       </table>
       {table.total > table.rows.length && (
         <div className="subtle small data-table-more">
-          Eerste {table.rows.length} van {table.total} rijen
+          {t('First {n} of {total} rows', { n: table.rows.length, total: table.total })}
         </div>
       )}
     </div>
@@ -232,8 +233,8 @@ export function ComparePanel({ outcomes }: { outcomes: RunOutcome<TinkerResult>[
   const [onlyDiff, setOnlyDiff] = useState(true)
   const values = outcomes.map((o) => {
     const r = o.result
-    if (!o.ok || !r) return { fout: o.error }
-    if (r.error) return { fout: `${r.error.class}: ${r.error.message}` }
+    if (!o.ok || !r) return { [t('error')]: o.error }
+    if (r.error) return { [t('error')]: `${r.error.class}: ${r.error.message}` }
     if (r.json !== null && r.json !== undefined) return r.json
     return r.dump
   })
@@ -246,22 +247,22 @@ export function ComparePanel({ outcomes }: { outcomes: RunOutcome<TinkerResult>[
       <div className="compare-head">
         {cmp.differing.size === 0 ? (
           <span>
-            <CheckCircle2 className="icon-12 ok-text" /> Alle {outcomes.length} sites geven hetzelfde resultaat
+            <CheckCircle2 className="icon-12 ok-text" /> {t('All {n} sites return the same result', { n: outcomes.length })}
           </span>
         ) : (
           <span>
-            <strong>{cmp.differing.size}</strong> van {cmp.keys.length} {cmp.keys.length === 1 ? 'waarde verschilt' : 'waarden verschillen'}
+            <strong>{cmp.differing.size}</strong> {tn(cmp.keys.length, 'of {n} value differs', 'of {n} values differ')}
           </span>
         )}
         <span className="spacer" />
-        <Switch checked={onlyDiff && cmp.differing.size > 0} onChange={setOnlyDiff} disabled={!cmp.differing.size} label="Alleen verschillen" />
+        <Switch checked={onlyDiff && cmp.differing.size > 0} onChange={setOnlyDiff} disabled={!cmp.differing.size} label={t('Only differences')} />
       </div>
       {shown.length > 0 && (
         <div className="data-table-wrap">
           <table className="data-table compare-table selectable">
             <thead>
               <tr>
-                <th>Veld</th>
+                <th>{t('Field')}</th>
                 {outcomes.map((o, i) => (
                   <th key={i}>{o.label}</th>
                 ))}
@@ -284,7 +285,7 @@ export function ComparePanel({ outcomes }: { outcomes: RunOutcome<TinkerResult>[
               })}
             </tbody>
           </table>
-          {keys.length > shown.length && <div className="subtle small data-table-more">Eerste {shown.length} van {keys.length}</div>}
+          {keys.length > shown.length && <div className="subtle small data-table-more">{t('First {n} of {total}', { n: shown.length, total: keys.length })}</div>}
         </div>
       )}
     </div>

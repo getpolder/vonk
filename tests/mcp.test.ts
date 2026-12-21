@@ -93,7 +93,7 @@ describe.skipIf(!LARAVEL_PATH)('MCP-server met Laravel-app', () => {
     const client = await connect()
     const r = await client.callTool({ name: 'run_tinker', arguments: { sites: [confirmSite!.id], code: '1' } })
     expect(r.isError).toBe(true)
-    expect(text(r)).toContain('afgewezen')
+    expect(text(r)).toContain('rejected')
     expect(env.store.activityLog[0].status).toBe('denied')
     approve = true
     await client.close()
@@ -118,7 +118,7 @@ describe.skipIf(!LARAVEL_PATH)('MCP-server met Laravel-app', () => {
 
     const tinker = await client.callTool({ name: 'run_tinker', arguments: { sites: ['readonly-app'], code: '1' } })
     expect(tinker.isError).toBe(true)
-    expect(text(tinker)).toContain('Geen toestemming')
+    expect(text(tinker)).toContain('Permission denied')
 
     const routes = await client.callTool({ name: 'artisan', arguments: { site: 'readonly-app', command: 'route:list --json' } })
     expect(routes.isError).toBeFalsy()

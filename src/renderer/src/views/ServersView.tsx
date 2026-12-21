@@ -16,10 +16,10 @@ import {
   Zap
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { t, tn } from '@shared/i18n'
 import type { StateSnapshot } from '@shared/api'
 import {
   LOCAL_SERVER_ID,
-  MCP_ACCESS_LABELS,
   rollbackPolicy,
   type ExecResult,
   type McpAccess,
@@ -41,28 +41,42 @@ import {
 type ServerDraft = Omit<Server, 'id'> & { id?: string }
 type SiteDraft = Omit<Site, 'id'> & { id?: string }
 
-const ROLLBACK_HINT: Record<RollbackPolicy, string> = {
-  off: 'Rollback staat uit tenzij je hem aanzet.',
-  default: 'Rollback staat aan; zonder rollback uitvoeren vraagt om bevestiging.',
-  enforce:
-    'Tinker draait altijd met rollback, ook voor agents. Geldt voor de database (standaardverbinding); mails, queues, cache en bestanden worden niet teruggedraaid.'
-}
+const rollbackHint = (policy: RollbackPolicy): string =>
+  ({
+    off: t('Rollback is off unless you turn it on.'),
+    default: t('Rollback is on; running without rollback asks for confirmation.'),
+    enforce: t(
+      'Tinker always runs with rollback, also for agents. Applies to the database (default connection); mail, queues, cache and files are not rolled back.'
+    )
+  })[policy]
 
-const ACCESS_SHORT: Record<McpAccess, string> = { off: 'Uit', read: 'Lezen', confirm: 'Bevestigen', full: 'Volledig' }
+const ACCESS_KEYS: McpAccess[] = ['off', 'read', 'confirm', 'full']
+
+const accessShort = (k: McpAccess): string =>
+  ({ off: t('Off'), read: t('Read'), confirm: t('Confirm'), full: t('Full') })[k]
+
+const accessLabel = (k: McpAccess): string =>
+  ({
+    off: t('Off — invisible to agents'),
+    read: t('Read only — info, logs, SELECT queries'),
+    confirm: t('Confirm — run after your approval'),
+    full: t('Full — run without asking')
+  })[k]
 
 export function AccessSelect(props: { value: McpAccess; onChange: (v: McpAccess) => void; compact?: boolean }) {
   return (
     <select className={`input ${props.compact ? 'sm' : ''}`} value={props.value} onChange={(e) => props.onChange(e.target.value as McpAccess)}>
-      {(Object.keys(MCP_ACCESS_LABELS) as McpAccess[]).map((k) => (
+      {ACCESS_KEYS.map((k) => (
         <option key={k} value={k}>
-          {props.compact ? ACCESS_SHORT[k] : MCP_ACCESS_LABELS[k]}
+          {props.compact ? accessShort(k) : accessLabel(k)}
         </option>
       ))}
     </select>
   )
 }
 
-const AUTH_LABEL: Record<Server['auth']['type'], string> = { agent: 'SSH-agent', key: 'Private key', password: 'Wachtwoord' }
+const authLabel = (type: Server['auth']['type']): string =>
+  ({ agent: t('SSH agent'), key: t('Private key'), password: t('Password') })[type]
 
 // ---------------------------------------------------------------------------
 // Formulieren
@@ -79,11 +93,11 @@ function ServerForm(props: { state: StateSnapshot; initial: ServerDraft; onClose
 
   const save = async () => {
     setError(null)
-    if (!d.name.trim() || !d.host.trim() || !d.username.trim()) return setError('Naam, host en gebruiker zijn verplicht.')
+    if (!d.name.trim() || !d.host.trim() || !d.username.trim()) return setError(t('Name, host and user are required.'))
     setBusy(true)
     try {
       const saved = await window.vonk.saveServer(d, { password, passphrase })
-      feedback.toast(d.id ? 'Server bijgewerkt' : 'Server toegevoegd')
+      feedback.toast(d.id ? t('Server updated') : t('Server added'))
       props.onClose(saved)
     } catch (e) {
       setError((e as Error).message)
@@ -94,77 +108,77 @@ function ServerForm(props: { state: StateSnapshot; initial: ServerDraft; onClose
 
   return (
     <Dialog
-      title={d.id ? 'Server bewerken' : 'Server toevoegen'}
-      description="Verbindingsgegevens voor SSH. Wachtwoorden en passphrases worden versleuteld in je systeem-keychain bewaard."
+      title={d.id ? t('Edit server') : t('Add server')}
+      description={t('SSH connection details. Passwords and passphrases are stored encrypted in your system keychain.')}
       icon={<ServerIcon />}
       onClose={() => props.onClose()}
       footer={
         <>
           {error && <span className="danger-text small grow">{error}</span>}
           <button className="btn" onClick={() => props.onClose()}>
-            Annuleren
+            {t('Cancel')}
           </button>
           <button className="btn primary" disabled={busy} onClick={save}>
-            {d.id ? 'Opslaan' : 'Toevoegen'}
+            {d.id ? t('Save') : t('Add')}
           </button>
         </>
       }
     >
       <form className="form-grid" onSubmit={(e) => (e.preventDefault(), void save())}>
-        <Field label="Naam" className="span-2">
+        <Field label={t('Name')} className="span-2">
           <input className="input" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} placeholder="web-01" autoFocus />
         </Field>
         <Field label="Host">
-          <input className="input mono" value={d.host} onChange={(e) => setD({ ...d, host: e.target.value })} placeholder="1.2.3.4 of host.example.com" />
+          <input className="input mono" value={d.host} onChange={(e) => setD({ ...d, host: e.target.value })} placeholder={t('1.2.3.4 or host.example.com')} />
         </Field>
         <div className="field-row">
-          <Field label="Gebruiker" className="grow">
+          <Field label={t('User')} className="grow">
             <input className="input mono" value={d.username} onChange={(e) => setD({ ...d, username: e.target.value })} />
           </Field>
-          <Field label="Poort">
+          <Field label={t('Port')}>
             <input className="input mono" style={{ width: 72 }} type="number" value={d.port} onChange={(e) => setD({ ...d, port: Number(e.target.value) || 22 })} />
           </Field>
         </div>
-        <Field label="Authenticatie" className="span-2">
+        <Field label={t('Authentication')} className="span-2">
           <Segmented
             value={d.auth.type}
             onChange={(type) => setD({ ...d, auth: type === 'key' ? { type, keyPath: '~/.ssh/id_ed25519' } : { type } })}
             options={[
-              { value: 'agent', label: 'SSH-agent' },
-              { value: 'key', label: 'Private key' },
-              { value: 'password', label: 'Wachtwoord' }
+              { value: 'agent', label: t('SSH agent') },
+              { value: 'key', label: t('Private key') },
+              { value: 'password', label: t('Password') }
             ]}
           />
         </Field>
         {d.auth.type === 'agent' && (
-          <div className="span-2 subtle small">Gebruikt de keys die in je SSH-agent geladen zijn (aanbevolen).</div>
+          <div className="span-2 subtle small">{t('Uses the keys loaded in your SSH agent (recommended).')}</div>
         )}
         {d.auth.type === 'key' && (
           <>
-            <Field label="Pad naar private key">
+            <Field label={t('Path to private key')}>
               <input className="input mono" value={d.auth.keyPath} onChange={(e) => setD({ ...d, auth: { type: 'key', keyPath: e.target.value } })} />
             </Field>
-            <Field label="Passphrase" hint={stored?.passphrase ? 'Opgeslagen; leeg laten om te behouden' : 'Optioneel'}>
+            <Field label={t('Passphrase')} hint={stored?.passphrase ? t('Saved; leave empty to keep') : t('Optional')}>
               <input className="input" type="password" value={passphrase ?? ''} onChange={(e) => setPassphrase(e.target.value)} />
             </Field>
           </>
         )}
         {d.auth.type === 'password' && (
-          <Field label="Wachtwoord" className="span-2" hint={stored?.password ? 'Opgeslagen; leeg laten om te behouden' : undefined}>
+          <Field label={t('Password')} className="span-2" hint={stored?.password ? t('Saved; leave empty to keep') : undefined}>
             <input className="input" type="password" value={password ?? ''} onChange={(e) => setPassword(e.target.value)} />
           </Field>
         )}
         <details className="disclosure span-2" open={!!(d.group || d.jumpServerId || d.notes)}>
           <summary>
-            <ChevronRight /> Geavanceerd
+            <ChevronRight /> {t('Advanced')}
           </summary>
           <div className="disclosure-body form-grid">
-            <Field label="Groep" hint="Bijv. klant of omgeving">
+            <Field label={t('Group')} hint={t('E.g. client or environment')}>
               <input className="input" value={d.group ?? ''} onChange={(e) => setD({ ...d, group: e.target.value || undefined })} />
             </Field>
-            <Field label="Jump host" hint="Verbinden via een bastion-server">
+            <Field label={t('Jump host')} hint={t('Connect through a bastion server')}>
               <select className="input" value={d.jumpServerId ?? ''} onChange={(e) => setD({ ...d, jumpServerId: e.target.value || undefined })}>
-                <option value="">Geen</option>
+                <option value="">{t('None')}</option>
                 {props.state.data.servers
                   .filter((s) => s.id !== d.id)
                   .map((s) => (
@@ -174,10 +188,10 @@ function ServerForm(props: { state: StateSnapshot; initial: ServerDraft; onClose
                   ))}
               </select>
             </Field>
-            <Field label="Agents: shell op deze server" className="span-2">
+            <Field label={t('Agents: shell on this server')} className="span-2">
               <AccessSelect value={d.mcpAccess} onChange={(mcpAccess) => setD({ ...d, mcpAccess })} />
             </Field>
-            <Field label="Notities" className="span-2">
+            <Field label={t('Notes')} className="span-2">
               <textarea className="input" rows={2} value={d.notes ?? ''} onChange={(e) => setD({ ...d, notes: e.target.value || undefined })} />
             </Field>
           </div>
@@ -208,37 +222,37 @@ function SiteForm(props: { state: StateSnapshot; initial: SiteDraft; onClose: ()
   }
 
   const save = async () => {
-    if (!d.name.trim() || !d.path.trim()) return setError('Naam en projectpad zijn verplicht.')
+    if (!d.name.trim() || !d.path.trim()) return setError(t('Name and project path are required.'))
     await window.vonk.saveSite(d)
-    feedback.toast(d.id ? 'Site bijgewerkt' : 'Site toegevoegd')
+    feedback.toast(d.id ? t('Site updated') : t('Site added'))
     props.onClose()
   }
 
   return (
     <Dialog
-      title={d.id ? 'Site bewerken' : 'Laravel-site toevoegen'}
-      description="Een Laravel-project op deze server. Tinker en artisan draaien in deze map."
+      title={d.id ? t('Edit site') : t('Add Laravel site')}
+      description={t('A Laravel project on this server. Tinker and Artisan run in this folder.')}
       icon={<Globe />}
       onClose={props.onClose}
       footer={
         <>
           {error && <span className="danger-text small grow">{error}</span>}
           <button className="btn" onClick={props.onClose}>
-            Annuleren
+            {t('Cancel')}
           </button>
           <button className="btn primary" onClick={save}>
-            {d.id ? 'Opslaan' : 'Toevoegen'}
+            {d.id ? t('Save') : t('Add')}
           </button>
         </>
       }
     >
       <form className="form-grid" onSubmit={(e) => (e.preventDefault(), void save())}>
-        <Field label="Naam">
+        <Field label={t('Name')}>
           <input className="input" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} placeholder="shop.nl" autoFocus />
         </Field>
-        <Field label="Server">
+        <Field label={t('Server')}>
           <select className="input" value={d.serverId} onChange={(e) => setD({ ...d, serverId: e.target.value })}>
-            <option value={LOCAL_SERVER_ID}>Lokaal (deze computer)</option>
+            <option value={LOCAL_SERVER_ID}>{t('Local (this computer)')}</option>
             {props.state.data.servers.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -246,12 +260,12 @@ function SiteForm(props: { state: StateSnapshot; initial: SiteDraft; onClose: ()
             ))}
           </select>
         </Field>
-        <Field label="Projectpad" className="span-2" hint="De map met artisan, bijv. /home/forge/shop.nl/current">
+        <Field label={t('Project path')} className="span-2" hint={t('The folder containing artisan, e.g. {path}', { path: '/home/forge/shop.nl/current' })}>
           <div className="field-row">
             <input className="input mono grow" value={d.path} onChange={(e) => setD({ ...d, path: e.target.value })} />
             <button type="button" className="btn" onClick={detect} disabled={checking || !d.path}>
               {checking ? <span className="spinner" /> : null}
-              Controleren
+              {t('Check')}
             </button>
           </div>
         </Field>
@@ -263,58 +277,63 @@ function SiteForm(props: { state: StateSnapshot; initial: SiteDraft; onClose: ()
           return (
             <div className={`callout span-2 check-output ${check.exitCode !== 0 ? 'danger' : warned ? 'warn' : 'ok'}`}>
               <div>
-                <span className="mono selectable">{output || 'Geen output'}</span>
+                <span className="mono selectable">{output || t('No output')}</span>
                 {permission && (
                   <p className="check-hint">
-                    De SSH-user{server ? ` (${server.username})` : ''} mag niet schrijven in de storage-map van deze
-                    site. Log in als de user van de site, anders kan tinker cachebestanden aanmaken die de site zelf
-                    niet meer kan overschrijven.
+                    {server
+                      ? t(
+                          'The SSH user ({user}) cannot write to the storage folder of this site. Log in as the site’s user, otherwise Tinker can create cache files that the site itself can no longer overwrite.',
+                          { user: server.username }
+                        )
+                      : t(
+                          'The SSH user cannot write to the storage folder of this site. Log in as the site’s user, otherwise Tinker can create cache files that the site itself can no longer overwrite.'
+                        )}
                   </p>
                 )}
               </div>
             </div>
           )
         })()}
-        <Field label="Omgeving" className="span-2">
+        <Field label={t('Environment')} className="span-2">
           <Segmented
             value={d.environment}
             onChange={(environment) => setD({ ...d, environment })}
             options={[
-              { value: 'production', label: 'Productie' },
-              { value: 'staging', label: 'Staging' },
-              { value: 'development', label: 'Development' },
-              { value: 'local', label: 'Lokaal' }
+              { value: 'production', label: t('Production') },
+              { value: 'staging', label: t('Staging') },
+              { value: 'development', label: t('Development') },
+              { value: 'local', label: t('Local') }
             ]}
           />
         </Field>
         <Field
-          label="Rollback bij tinker"
+          label={t('Rollback in Tinker')}
           className="span-2"
-          hint={ROLLBACK_HINT[rollbackPolicy(d)]}
+          hint={rollbackHint(rollbackPolicy(d))}
         >
           <Segmented
             value={rollbackPolicy(d)}
             onChange={(rollback) => setD({ ...d, rollback })}
             options={[
-              { value: 'off', label: 'Standaard uit' },
-              { value: 'default', label: 'Standaard aan' },
-              { value: 'enforce', label: 'Altijd' }
+              { value: 'off', label: t('Off by default') },
+              { value: 'default', label: t('On by default') },
+              { value: 'enforce', label: t('Always') }
             ]}
           />
         </Field>
-        <Field label="Toegang voor agents (MCP)" className="span-2">
+        <Field label={t('Agent access (MCP)')} className="span-2">
           <AccessSelect value={d.mcpAccess} onChange={(mcpAccess) => setD({ ...d, mcpAccess })} />
         </Field>
         <details className="disclosure span-2" open={d.phpBinary !== 'php' || !!d.notes}>
           <summary>
-            <ChevronRight /> Geavanceerd
+            <ChevronRight /> {t('Advanced')}
           </summary>
           <div className="disclosure-body form-grid">
-            <Field label="PHP-binary" hint="Bijv. php8.3 of /usr/bin/php8.3">
+            <Field label={t('PHP binary')} hint={t('E.g. php8.3 or /usr/bin/php8.3')}>
               <input className="input mono" value={d.phpBinary} onChange={(e) => setD({ ...d, phpBinary: e.target.value })} />
             </Field>
             <div />
-            <Field label="Notities voor agents" className="span-2" hint="Bijv. ‘queues draaien via Horizon’">
+            <Field label={t('Notes for agents')} className="span-2" hint={t('E.g. ‘queues run via Horizon’')}>
               <textarea className="input" rows={2} value={d.notes ?? ''} onChange={(e) => setD({ ...d, notes: e.target.value || undefined })} />
             </Field>
           </div>
@@ -353,7 +372,7 @@ function ImportSshConfig(props: { state: StateSnapshot; onClose: () => void }) {
       )
       n++
     }
-    feedback.toast(`${n} server${n === 1 ? '' : 's'} geïmporteerd`)
+    feedback.toast(tn(n, '{n} server imported', '{n} servers imported'))
     props.onClose()
   }
 
@@ -366,29 +385,29 @@ function ImportSshConfig(props: { state: StateSnapshot; onClose: () => void }) {
 
   return (
     <Dialog
-      title="Importeren uit ~/.ssh/config"
-      description="Hosts die al in Vonk staan worden niet getoond."
+      title={t('Import from {file}', { file: '~/.ssh/config' })}
+      description={t('Hosts that are already in Vonk are not shown.')}
       icon={<FileDown />}
       onClose={props.onClose}
       footer={
         <>
           {hosts && hosts.length > 0 && (
             <button className="btn ghost" onClick={() => setSelected(new Set(selected.size === hosts.length ? [] : hosts.map((h) => h.alias)))}>
-              {selected.size === hosts.length ? 'Niets selecteren' : 'Alles selecteren'}
+              {selected.size === hosts.length ? t('Select none') : t('Select all')}
             </button>
           )}
           <span className="spacer" />
           <button className="btn" onClick={props.onClose}>
-            Annuleren
+            {t('Cancel')}
           </button>
           <button className="btn primary" disabled={!selected.size} onClick={doImport}>
-            Importeren{selected.size ? ` (${selected.size})` : ''}
+            {t('Import')}{selected.size ? ` (${selected.size})` : ''}
           </button>
         </>
       }
     >
-      {hosts === null && <div className="row subtle"><span className="spinner" /> Laden…</div>}
-      {hosts?.length === 0 && <div className="subtle">Geen nieuwe hosts gevonden.</div>}
+      {hosts === null && <div className="row subtle"><span className="spinner" /> {t('Loading…')}</div>}
+      {hosts?.length === 0 && <div className="subtle">{t('No new hosts found.')}</div>}
       {hosts && hosts.length > 0 && (
         <div className="card" style={{ maxHeight: 360, overflow: 'auto' }}>
           <table className="table">
@@ -451,31 +470,31 @@ export function ServersView(props: {
   })
 
   const test = async (id: string) => {
-    setTests((t) => ({ ...t, [id]: { busy: true } }))
+    setTests((prev) => ({ ...prev, [id]: { busy: true } }))
     try {
       const r = await window.vonk.testServer(id)
-      setTests((t) => ({ ...t, [id]: { busy: false, ok: r.exitCode === 0, text: (r.stdout + r.stderr).trim() } }))
+      setTests((prev) => ({ ...prev, [id]: { busy: false, ok: r.exitCode === 0, text: (r.stdout + r.stderr).trim() } }))
     } catch (e) {
-      setTests((t) => ({ ...t, [id]: { busy: false, ok: false, text: (e as Error).message } }))
+      setTests((prev) => ({ ...prev, [id]: { busy: false, ok: false, text: (e as Error).message } }))
     }
   }
 
   const removeServer = async (server: Server) => {
     const count = state.data.sites.filter((s) => s.serverId === server.id).length
     const ok = await feedback.confirm({
-      title: `“${server.name}” verwijderen?`,
-      message: count ? `Ook ${count} gekoppelde site${count > 1 ? 's' : ''} worden verwijderd.` : undefined,
-      confirmLabel: 'Verwijderen',
+      title: t('Delete “{name}”?', { name: server.name }),
+      message: count ? tn(count, 'Its {n} linked site will also be deleted.', 'Its {n} linked sites will also be deleted.') : undefined,
+      confirmLabel: t('Delete'),
       danger: true
     })
     if (!ok) return
     await window.vonk.deleteServer(server.id)
     setSelected(null)
-    feedback.toast('Server verwijderd')
+    feedback.toast(t('Server deleted'))
   }
 
   const removeSite = async (site: Site) => {
-    if (await feedback.confirm({ title: `Site “${site.name}” verwijderen?`, confirmLabel: 'Verwijderen', danger: true })) {
+    if (await feedback.confirm({ title: t('Delete site “{name}”?', { name: site.name }), confirmLabel: t('Delete'), danger: true })) {
       await window.vonk.deleteSite(site.id)
     }
   }
@@ -498,30 +517,29 @@ export function ServersView(props: {
   const server = state.data.servers.find((s) => s.id === selected)
   const isLocal = selected === LOCAL_SERVER_ID
   const sites = state.data.sites.filter((s) => s.serverId === selected)
-  const t = server ? tests[server.id] : undefined
+  const ts = server ? tests[server.id] : undefined
 
   if (!state.data.servers.length && !localSites.length) {
     return (
       <div className="page">
         <Empty
           icon={<ServerIcon />}
-          title="Nog geen servers"
+          title={t('No servers yet')}
           actions={
             <>
               <button className="btn" onClick={() => setImporting(true)}>
-                <FileDown /> Importeren uit ~/.ssh/config
+                <FileDown /> {t('Import from {file}', { file: '~/.ssh/config' })}
               </button>
               <button className="btn primary" onClick={() => setServerForm(newServer())}>
-                <Plus /> Server toevoegen
+                <Plus /> {t('Add server')}
               </button>
             </>
           }
         >
-          Voeg je servers toe om snel te verbinden en tinker uit te voeren. Werk je lokaal? Voeg dan een{' '}
+          {t('Add your servers to connect quickly and run Tinker.')}{' '}
           <a href="#" onClick={(e) => (e.preventDefault(), setSiteForm(newSite(LOCAL_SERVER_ID)))}>
-            lokale site
-          </a>{' '}
-          toe.
+            {t('Working locally? Add a local site.')}
+          </a>
         </Empty>
         {serverForm && <ServerForm state={state} initial={serverForm} onClose={(s) => (setServerForm(null), s && setSelected(s.id))} />}
         {siteForm && <SiteForm state={state} initial={siteForm} onClose={() => (setSiteForm(null), setSelected(LOCAL_SERVER_ID))} />}
@@ -536,17 +554,17 @@ export function ServersView(props: {
         <div className="master-head">
           <div className="input-icon grow">
             <Search />
-            <input className="input sm" placeholder="Servers en sites zoeken" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input className="input sm" placeholder={t('Search servers and sites')} value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
           <MenuButton
             label={<Plus />}
-            title="Toevoegen"
+            title={t('Add')}
             size="sm"
             items={[
-              { label: 'Server toevoegen', icon: <ServerIcon />, onSelect: () => setServerForm(newServer()) },
-              { label: 'Lokale site toevoegen', icon: <Globe />, onSelect: () => setSiteForm(newSite(LOCAL_SERVER_ID)) },
+              { label: t('Add server'), icon: <ServerIcon />, onSelect: () => setServerForm(newServer()) },
+              { label: t('Add local site'), icon: <Globe />, onSelect: () => setSiteForm(newSite(LOCAL_SERVER_ID)) },
               'separator',
-              { label: 'Importeren uit ~/.ssh/config', icon: <FileDown />, onSelect: () => setImporting(true) }
+              { label: t('Import from {file}', { file: '~/.ssh/config' }), icon: <FileDown />, onSelect: () => setImporting(true) }
             ]}
           />
         </div>
@@ -557,8 +575,8 @@ export function ServersView(props: {
                 <Globe />
               </span>
               <div className="grow">
-                <div className="title">Lokaal</div>
-                <div className="sub">{localSites.length} site{localSites.length > 1 ? 's' : ''} op deze computer</div>
+                <div className="title">{t('Local')}</div>
+                <div className="sub">{tn(localSites.length, '{n} site on this computer', '{n} sites on this computer')}</div>
               </div>
             </button>
           )}
@@ -589,8 +607,8 @@ export function ServersView(props: {
 
       <section className="detail">
         {!server && !isLocal && (
-          <Empty icon={<ServerIcon />} title="Kies een server">
-            Selecteer links een server om de details en sites te zien.
+          <Empty icon={<ServerIcon />} title={t('Choose a server')}>
+            {t('Select a server on the left to see its details and sites.')}
           </Empty>
         )}
 
@@ -598,58 +616,58 @@ export function ServersView(props: {
           <div className="page-inner">
             <div className="page-header">
               <div className="grow">
-                <h1>{server ? server.name : 'Lokaal'}</h1>
+                <h1>{server ? server.name : t('Local')}</h1>
                 <p className="muted mono small selectable">
-                  {server ? `${server.username}@${server.host}${server.port !== 22 ? `:${server.port}` : ''}` : 'Sites op deze computer'}
+                  {server ? `${server.username}@${server.host}${server.port !== 22 ? `:${server.port}` : ''}` : t('Sites on this computer')}
                   {server?.group && <span className="badge" style={{ marginLeft: 8, fontFamily: 'var(--font)' }}>{server.group}</span>}
                 </p>
               </div>
               {server && (
                 <>
-                  <button className="btn" onClick={() => test(server.id)} disabled={t?.busy}>
-                    {t?.busy ? <span className="spinner" /> : null}
-                    Verbinding testen
+                  <button className="btn" onClick={() => test(server.id)} disabled={ts?.busy}>
+                    {ts?.busy ? <span className="spinner" /> : null}
+                    {t('Test connection')}
                   </button>
                   <button className="btn primary" onClick={() => props.onOpenTerminal(server.id)}>
                     <SquareTerminal /> Terminal
                   </button>
                   <MenuButton
                     items={[
-                      { label: 'Openen in eigen terminal', icon: <ExternalLink />, onSelect: () => void window.vonk.openExternalSsh(server.id) },
+                      { label: t('Open in your own terminal'), icon: <ExternalLink />, onSelect: () => void window.vonk.openExternalSsh(server.id) },
                       {
-                        label: 'SSH-commando kopiëren',
+                        label: t('Copy SSH command'),
                         icon: <Copy />,
-                        onSelect: () => void window.vonk.sshCommand(server.id).then((c) => feedback.copy(c, 'SSH-commando gekopieerd'))
+                        onSelect: () => void window.vonk.sshCommand(server.id).then((c) => feedback.copy(c, t('SSH command copied')))
                       },
                       'separator',
-                      { label: 'Bewerken', icon: <Pencil />, onSelect: () => setServerForm(server) },
+                      { label: t('Edit'), icon: <Pencil />, onSelect: () => setServerForm(server) },
                       !!server.hostKeyFingerprint && {
-                        label: 'Host key vergeten',
+                        label: t('Forget host key'),
                         icon: <KeyRound />,
                         onSelect: async () => {
                           await window.vonk.resetHostKey(server.id)
-                          feedback.toast('Host key vergeten; bij de volgende verbinding wordt de nieuwe key opgeslagen.', 'info')
+                          feedback.toast(t('Host key forgotten; the new key will be saved on the next connection.'), 'info')
                         }
                       },
                       'separator',
-                      { label: 'Server verwijderen', icon: <Trash2 />, danger: true, onSelect: () => removeServer(server) }
+                      { label: t('Delete server'), icon: <Trash2 />, danger: true, onSelect: () => removeServer(server) }
                     ]}
                   />
                 </>
               )}
             </div>
 
-            {t?.text && (
-              <div className={`callout ${t.ok ? 'ok' : 'danger'}`}>
-                <pre className="selectable" style={{ whiteSpace: 'pre-wrap', fontSize: 12, flex: 1 }}>{t.text}</pre>
-                {!t.ok && t.text.includes('Host key') && server && (
+            {ts?.text && (
+              <div className={`callout ${ts.ok ? 'ok' : 'danger'}`}>
+                <pre className="selectable" style={{ whiteSpace: 'pre-wrap', fontSize: 12, flex: 1 }}>{ts.text}</pre>
+                {!ts.ok && ts.text.includes('Host key') && server && (
                   <button
                     className="btn sm danger"
                     onClick={async () => {
                       const ok = await feedback.confirm({
-                        title: 'Nieuwe host key vertrouwen?',
-                        message: 'Doe dit alleen als je zeker weet dat de server opnieuw is geïnstalleerd of de key bewust is gewijzigd.',
-                        confirmLabel: 'Vertrouwen',
+                        title: t('Trust new host key?'),
+                        message: t('Only do this if you are sure the server was reinstalled or the key was changed on purpose.'),
+                        confirmLabel: t('Trust'),
                         danger: true
                       })
                       if (ok) {
@@ -658,7 +676,7 @@ export function ServersView(props: {
                       }
                     }}
                   >
-                    Nieuwe key vertrouwen
+                    {t('Trust new key')}
                   </button>
                 )}
               </div>
@@ -666,20 +684,20 @@ export function ServersView(props: {
 
             <div className="card">
               <div className="card-header">
-                <h2 className="grow">Laravel-sites</h2>
+                <h2 className="grow">{t('Laravel sites')}</h2>
                 <button className="btn sm" onClick={() => setSiteForm(newSite(selected!))}>
-                  <Plus /> Site toevoegen
+                  <Plus /> {t('Add site')}
                 </button>
               </div>
               {sites.length === 0 ? (
-                <div className="card-body subtle">Nog geen sites op deze server.</div>
+                <div className="card-body subtle">{t('No sites on this server yet.')}</div>
               ) : (
                 <table className="table">
                   <thead>
                     <tr>
-                      <th>Site</th>
-                      <th>Projectpad</th>
-                      <th>Agents</th>
+                      <th>{t('Site')}</th>
+                      <th>{t('Project path')}</th>
+                      <th>{t('Agents')}</th>
                       <th />
                     </tr>
                   </thead>
@@ -691,7 +709,7 @@ export function ServersView(props: {
                             <strong>{site.name}</strong>
                             <EnvBadge env={site.environment} />
                             {rollbackPolicy(site) === 'enforce' && (
-                              <span className="subtle" title="Tinker draait altijd met rollback">
+                              <span className="subtle" title={t('Tinker always runs with rollback')}>
                                 <Lock className="icon-12" />
                               </span>
                             )}
@@ -702,7 +720,7 @@ export function ServersView(props: {
                           <AccessSelect compact value={site.mcpAccess} onChange={(mcpAccess) => void window.vonk.saveSite({ ...site, mcpAccess })} />
                         </td>
                         <td className="actions">
-                          <button className="btn sm ghost" title="Openen in Tinker" onClick={() => props.onOpenTinker(site.id)}>
+                          <button className="btn sm ghost" title={t('Open in Tinker')} onClick={() => props.onOpenTinker(site.id)}>
                             <Zap /> Tinker
                           </button>
                           <MenuButton
@@ -710,8 +728,8 @@ export function ServersView(props: {
                             items={[
                               { label: 'Artisan', icon: <SquareChevronRight />, onSelect: () => props.onOpenArtisan(site.id) },
                               'separator',
-                              { label: 'Bewerken', icon: <Pencil />, onSelect: () => setSiteForm(site) },
-                              { label: 'Verwijderen', icon: <Trash2 />, danger: true, onSelect: () => removeSite(site) }
+                              { label: t('Edit'), icon: <Pencil />, onSelect: () => setSiteForm(site) },
+                              { label: t('Delete'), icon: <Trash2 />, danger: true, onSelect: () => removeSite(site) }
                             ]}
                           />
                         </td>
@@ -725,39 +743,39 @@ export function ServersView(props: {
             {server && (
               <div className="card">
                 <div className="card-header">
-                  <h2 className="grow">Verbinding</h2>
+                  <h2 className="grow">{t('Connection')}</h2>
                   <button className="btn sm ghost" onClick={() => setServerForm(server)}>
-                    <Pencil /> Bewerken
+                    <Pencil /> {t('Edit')}
                   </button>
                 </div>
                 <div className="card-body">
                   <dl className="dl">
                     <dt>Host</dt>
                     <dd className="mono selectable">{server.host}</dd>
-                    <dt>Poort</dt>
+                    <dt>{t('Port')}</dt>
                     <dd className="mono">{server.port}</dd>
-                    <dt>Gebruiker</dt>
+                    <dt>{t('User')}</dt>
                     <dd className="mono">{server.username}</dd>
-                    <dt>Authenticatie</dt>
+                    <dt>{t('Authentication')}</dt>
                     <dd>
-                      {AUTH_LABEL[server.auth.type]}
+                      {authLabel(server.auth.type)}
                       {server.auth.type === 'key' && <span className="mono subtle small"> · {server.auth.keyPath}</span>}
                     </dd>
                     {server.jumpServerId && (
                       <>
-                        <dt>Jump host</dt>
+                        <dt>{t('Jump host')}</dt>
                         <dd>{state.data.servers.find((s) => s.id === server.jumpServerId)?.name ?? '—'}</dd>
                       </>
                     )}
-                    <dt>Host key</dt>
+                    <dt>{t('Host key')}</dt>
                     <dd className="mono small subtle selectable">
-                      {server.hostKeyFingerprint ? `SHA256:${server.hostKeyFingerprint}` : 'Nog niet verbonden'}
+                      {server.hostKeyFingerprint ? `SHA256:${server.hostKeyFingerprint}` : t('Not connected yet')}
                     </dd>
-                    <dt>Agents (shell)</dt>
-                    <dd>{MCP_ACCESS_LABELS[server.mcpAccess]}</dd>
+                    <dt>{t('Agents (shell)')}</dt>
+                    <dd>{accessLabel(server.mcpAccess)}</dd>
                     {server.notes && (
                       <>
-                        <dt>Notities</dt>
+                        <dt>{t('Notes')}</dt>
                         <dd style={{ whiteSpace: 'pre-wrap' }}>{server.notes}</dd>
                       </>
                     )}

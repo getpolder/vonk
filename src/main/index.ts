@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { app, BrowserWindow, ipcMain, nativeTheme, Notification, safeStorage, shell } from 'electron'
 import type { ClientChannel } from 'ssh2'
 import type { ServerSecrets, StateSnapshot } from '@shared/api'
+import { t } from '@shared/i18n'
 import { LOCAL_SERVER_ID, type ApprovalRequest, type Server, type Settings, type Site, type Snippet, type Target, type TinkerOptions } from '@shared/types'
 import { Executor, runLocal } from './executor'
 import { localQuote, shq } from './laravel/tinker'
@@ -48,7 +49,10 @@ function requestApproval(req: Omit<ApprovalRequest, 'id'>): Promise<boolean> {
     win!.webContents.send('approval', { ...req, id })
     if (!win!.isFocused()) {
       if (Notification.isSupported())
-        new Notification({ title: 'Vonk: akkoord gevraagd', body: `${req.client} wil ${req.action} uitvoeren op ${req.targetLabel}` }).show()
+        new Notification({
+          title: t('Vonk: approval requested'),
+          body: t('{client} wants to run {action} on {target}', { client: req.client, action: req.action, target: req.targetLabel })
+        }).show()
       win!.flashFrame(true)
     }
   })
@@ -105,7 +109,8 @@ function registerIpc(): void {
   })
   ipcMain.handle('server:test', async (_e, id: string) => {
     pool.close(id)
-    return pool.exec(id, 'echo "Verbonden als $(whoami) op $(hostname)"; uname -srm; (php -v 2>/dev/null | head -n1) || echo "php niet gevonden in PATH"', {
+    const connected = t('Connected as {user} on {host}', { user: '$(whoami)', host: '$(hostname)' })
+    return pool.exec(id, `echo "${connected}"; uname -srm; (php -v 2>/dev/null | head -n1) || echo "${t('php not found in PATH')}"`, {
       timeoutMs: 30_000
     })
   })
@@ -116,12 +121,12 @@ function registerIpc(): void {
   ipcMain.handle('ssh:importConfig', () => readSshConfig())
   ipcMain.handle('ssh:command', (_e, id: string) => {
     const server = store.getServer(id)
-    if (!server) throw new Error('Onbekende server')
+    if (!server) throw new Error(t('Unknown server'))
     return sshCommandFor(server)
   })
   ipcMain.handle('ssh:openExternal', async (_e, id: string) => {
     const server = store.getServer(id)
-    if (!server) throw new Error('Onbekende server')
+    if (!server) throw new Error(t('Unknown server'))
     const cmd = sshCommandFor(server)
     if (process.platform === 'darwin') {
       const script = `tell application "Terminal" to do script ${JSON.stringify(cmd)}\ntell application "Terminal" to activate`

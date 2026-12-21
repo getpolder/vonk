@@ -2,6 +2,7 @@
  * Parameters in scripts: {{naam}}, {{naam:int}}, {{naam=standaard}}, {{naam:int=10}}.
  * Waarden worden altijd veilig ingevoegd: als gequote string (shell of PHP) of als geheel getal.
  */
+import { t } from './i18n'
 import type { SnippetKind } from './types'
 
 export type ParamType = 'string' | 'int'
@@ -46,9 +47,9 @@ export function applyParams(body: string, kind: SnippetKind, values: Record<stri
   for (const p of params.values()) {
     const given = values[p.name]
     const raw = given === undefined || given === null || given === '' ? p.default : String(given)
-    if (raw === undefined) throw new ParamError(`Parameter "${p.name}" ontbreekt.`)
+    if (raw === undefined) throw new ParamError(t('Parameter "{name}" is missing.', { name: p.name }))
     if (p.type === 'int') {
-      if (!/^-?\d+$/.test(raw.trim())) throw new ParamError(`Parameter "${p.name}" moet een geheel getal zijn.`)
+      if (!/^-?\d+$/.test(raw.trim())) throw new ParamError(t('Parameter "{name}" must be a whole number.', { name: p.name }))
       resolved.set(p.name, String(parseInt(raw.trim(), 10)))
     } else {
       resolved.set(p.name, kind === 'shell' ? quoteShell(raw) : quotePhp(raw))

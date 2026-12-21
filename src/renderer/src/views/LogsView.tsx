@@ -4,6 +4,7 @@ import type { StateSnapshot } from '@shared/api'
 import type { LogFile, Site } from '@shared/types'
 import { atLeast, parseLog, splitMessage, type LogEntry, type LogLevel } from '../logs'
 import { usePersistent } from '../state'
+import { t, tn } from '@shared/i18n'
 import { Empty, EnvDot, MenuButton, Segmented, useFeedback } from '../ui'
 
 const MAX_ENTRIES = 3000
@@ -11,8 +12,8 @@ const POLL_MS = 2000
 
 type MinLevel = LogLevel | 'all'
 
-const LEVEL_OPTIONS: { value: MinLevel; label: string }[] = [
-  { value: 'all', label: 'Alles' },
+const levelOptions = (): { value: MinLevel; label: string }[] => [
+  { value: 'all', label: t('All') },
   { value: 'info', label: 'Info+' },
   { value: 'warning', label: 'Warning+' },
   { value: 'error', label: 'Error+' }
@@ -155,8 +156,8 @@ export function LogsView({ state }: { state: StateSnapshot }) {
   if (!sites.length)
     return (
       <div className="page">
-        <Empty icon={<FileText />} title="Nog geen sites">
-          Voeg eerst een Laravel-site toe om de logs te kunnen volgen.
+        <Empty icon={<FileText />} title={t('No sites yet')}>
+          {t('Add a Laravel site first to follow its logs.')}
         </Empty>
       </div>
     )
@@ -174,7 +175,7 @@ export function LogsView({ state }: { state: StateSnapshot }) {
             ))}
           </select>
         </div>
-        <select className="input sm mono-select" value={file} onChange={(e) => setFile(e.target.value)} title="Logbestand">
+        <select className="input sm mono-select" value={file} onChange={(e) => setFile(e.target.value)} title={t('Log file')}>
           {!files.some((f) => f.name === file) && <option value={file}>{file}</option>}
           {files.map((f) => (
             <option key={f.name} value={f.name}>
@@ -182,21 +183,21 @@ export function LogsView({ state }: { state: StateSnapshot }) {
             </option>
           ))}
         </select>
-        <Segmented value={minLevel} onChange={setMinLevel} options={LEVEL_OPTIONS} />
+        <Segmented value={minLevel} onChange={setMinLevel} options={levelOptions()} />
         <div className="input-icon" style={{ width: 220 }}>
           <Search />
-          <input className="input sm" placeholder="Zoeken in logs" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input className="input sm" placeholder={t('Search logs')} value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
         <span className="spacer" />
-        <button className={`btn sm ${follow ? '' : 'ghost'}`} onClick={() => setFollow(!follow)} title={follow ? 'Volgen pauzeren' : 'Nieuwe regels volgen'}>
+        <button className={`btn sm ${follow ? '' : 'ghost'}`} onClick={() => setFollow(!follow)} title={follow ? t('Pause following') : t('Follow new lines')}>
           {follow ? <Pause /> : <Play />}
-          {follow ? 'Pauzeren' : 'Volgen'}
+          {follow ? t('Pause') : t('Follow')}
         </button>
         <MenuButton
           items={[
-            { label: 'Lijst leegmaken', icon: <Eraser />, onSelect: () => (setEntries([]), setOpen(new Set())) },
+            { label: t('Clear list'), icon: <Eraser />, onSelect: () => (setEntries([]), setOpen(new Set())) },
             {
-              label: 'Opnieuw laden',
+              label: t('Reload'),
               icon: <RefreshCw />,
               onSelect: () => {
                 offset.current = -1
@@ -220,16 +221,16 @@ export function LogsView({ state }: { state: StateSnapshot }) {
         {error && <div className="log-error">{error}</div>}
         {!error && loading && !entries.length && (
           <div className="row subtle" style={{ padding: 16 }}>
-            <span className="spinner" /> Log laden…
+            <span className="spinner" /> {t('Loading log…')}
           </div>
         )}
         {!error && !loading && !visible.length && (
-          <Empty icon={<FileText />} title={entries.length ? 'Geen regels die passen' : 'Nog geen logregels'}>
+          <Empty icon={<FileText />} title={entries.length ? t('No matching lines') : t('No log lines yet')}>
             {entries.length
-              ? 'Pas het niveau of de zoekterm aan.'
+              ? t('Adjust the level or search term.')
               : follow
-                ? 'Nieuwe regels verschijnen hier vanzelf.'
-                : 'Het bestand is leeg.'}
+                ? t('New lines will appear here automatically.')
+                : t('The file is empty.')}
           </Empty>
         )}
         {visible.map((e) => {
@@ -257,10 +258,12 @@ export function LogsView({ state }: { state: StateSnapshot }) {
 
       <div className="log-foot subtle small">
         <span>
-          {visible.length === entries.length ? `${entries.length} regels` : `${visible.length} van ${entries.length} regels`}
+          {visible.length === entries.length
+            ? tn(entries.length, '{n} line', '{n} lines')
+            : tn(entries.length, '{visible} of {n} line', '{visible} of {n} lines', { visible: visible.length })}
         </span>
-        {counts.errors > 0 && <span className="danger-text">{counts.errors} errors</span>}
-        {counts.warnings > 0 && <span className="warn-text">{counts.warnings} warnings</span>}
+        {counts.errors > 0 && <span className="danger-text">{tn(counts.errors, '{n} error', '{n} errors')}</span>}
+        {counts.warnings > 0 && <span className="warn-text">{tn(counts.warnings, '{n} warning', '{n} warnings')}</span>}
         <span className="spacer" />
         {size !== null && <span>{formatSize(size)}</span>}
         {follow && <span className="live-dot">live</span>}
@@ -273,7 +276,7 @@ export function LogsView({ state }: { state: StateSnapshot }) {
               listRef.current?.scrollTo({ top: listRef.current.scrollHeight })
             }}
           >
-            <ArrowDownToLine /> Naar onderen
+            <ArrowDownToLine /> {t('Jump to bottom')}
           </button>
         )}
       </div>

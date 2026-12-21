@@ -1,5 +1,6 @@
 import { ShieldAlert, ShieldQuestion } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { t, tn } from '@shared/i18n'
 import type { ApprovalRequest } from '@shared/types'
 import { CodeBlock, Dialog, Kbd } from '../ui'
 
@@ -13,8 +14,8 @@ export function ApprovalDialog() {
   useEffect(() => window.vonk.on('approval', (req) => setQueue((q) => [...q, { ...req, receivedAt: Date.now() }])), [])
   useEffect(() => {
     if (!queue.length) return
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(t)
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
   }, [queue.length])
 
   const current = queue[0]
@@ -39,40 +40,40 @@ export function ApprovalDialog() {
       className={`approval ${production ? 'production' : ''}`}
       icon={production ? <ShieldAlert /> : <ShieldQuestion />}
       iconTone={production ? 'danger' : 'warn'}
-      title={production ? 'Agent wil iets uitvoeren op productie' : 'Agent vraagt om akkoord'}
+      title={production ? t('Agent wants to run something on production') : t('Agent requests approval')}
       description={
         <>
-          Beoordeel de code hieronder. Zonder reactie wordt het verzoek over {countdown} afgewezen.
-          {queue.length > 1 && ` Nog ${queue.length - 1} verzoek(en) in de wachtrij.`}
+          {t('Review the code below. Without a response, the request will be denied in {countdown}.', { countdown })}
+          {queue.length > 1 && ` ${tn(queue.length - 1, '{n} more request in the queue.', '{n} more requests in the queue.')}`}
         </>
       }
       onClose={() => respond(false)}
       footer={
         <>
           <span className="subtle small grow">
-            <Kbd>Esc</Kbd> afwijzen
+            <Kbd>Esc</Kbd> {t('deny')}
           </span>
           <button className="btn" onClick={() => respond(false)}>
-            Afwijzen
+            {t('Deny')}
           </button>
           <button className={`btn ${production ? 'danger' : 'primary'}`} onClick={() => respond(true)}>
-            {production ? 'Toestaan op productie' : 'Toestaan'}
+            {production ? t('Allow on production') : t('Allow')}
           </button>
         </>
       }
     >
       <dl className="dl">
-        <dt>Agent</dt>
+        <dt>{t('Agent')}</dt>
         <dd>
           <strong>{current.client}</strong>
         </dd>
-        <dt>Actie</dt>
+        <dt>{t('Action')}</dt>
         <dd className="mono">{current.action}</dd>
-        <dt>Doel</dt>
+        <dt>{t('Target')}</dt>
         <dd>{current.targetLabel}</dd>
         {current.environment && (
           <>
-            <dt>Omgeving</dt>
+            <dt>{t('Environment')}</dt>
             <dd>
               <span className={`badge ${production ? 'danger' : 'warn'}`}>{current.environment}</span>
             </dd>

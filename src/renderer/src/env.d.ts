@@ -5,4 +5,6 @@ declare global {
   interface Window {
     vonk: VonkApi
   }
+  /** Versie uit package.json, ingevuld door Vite. */
+  const __APP_VERSION__: string
 }

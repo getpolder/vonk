@@ -219,5 +219,9 @@ export const views2: Record<string, string> = {
   'The MCP server is only reachable from this computer and requires a token.':
     'De MCP-server is alleen bereikbaar vanaf deze computer en vereist een token.',
   About: 'Over',
-  'made by': 'gemaakt door'
+  'Version {version}': 'Versie {version}',
+  Releases: 'Releases',
+  'Vonk is made by': 'Vonk is gemaakt door',
+  "Polder brings your team's backlog, docs and chat together in one workspace: issues and projects, decisions, a knowledge base, customers and incidents, all in one place.":
+    'Polder brengt de backlog, documenten en chat van je team samen in één werkplek: issues en projecten, besluiten, een kennisbank, klanten en incidenten, alles op één plek.'
 }

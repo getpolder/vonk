@@ -178,4 +178,4 @@ docs/screenshots/    screenshots for this README
 
 ---
 
-Made by [Polder](https://polder.work).
+Made by [Polder](https://polder.work): your team's backlog, docs and chat together in one workspace.

@@ -625,6 +625,19 @@ details.disclosure > .disclosure-body { margin-top: 12px; }
 .settings-section { display: grid; grid-template-columns: 220px 1fr; gap: 24px; padding: 20px 0; border-bottom: 1px solid var(--border); }
 .settings-section:last-child { border-bottom: none; }
 .settings-section h2 { margin-bottom: 4px; }
+.about { display: flex; flex-direction: column; gap: 14px; }
+.about-app { display: flex; align-items: center; gap: 12px; }
+.about-mark { width: 36px; height: 36px; border-radius: 9px; }
+.about-mark svg { width: 20px; height: 20px; }
+.about-name { font-size: 14px; font-weight: 600; }
+.about-links { display: flex; gap: 16px; font-size: 12.5px; }
+.about a { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
+.about a:hover { text-decoration: underline; }
+.about a svg { width: 12px; height: 12px; }
+.about-maker { padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2, transparent); }
+.about-maker p { margin: 0 0 8px; color: var(--text-2); font-size: 12.5px; line-height: 1.55; }
+.about-maker p a { display: inline; }
+.about-cta { font-size: 12.5px; font-weight: 500; }
 
 /* Tabbladen in Tinker: rustige chips, net als de segmented control */
 .tinker-tabs { display: flex; align-items: center; gap: 2px; height: 38px; padding: 0 8px 0 calc(8px + var(--tl-inset)); background: var(--bg); border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; flex-shrink: 0; }

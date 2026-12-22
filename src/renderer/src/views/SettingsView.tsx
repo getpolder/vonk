@@ -1,4 +1,4 @@
-import { Monitor, Moon, Sun } from 'lucide-react'
+import { ExternalLink, Monitor, Moon, Sun, Zap } from 'lucide-react'
 import { useState } from 'react'
 import type { StateSnapshot } from '@shared/api'
 import { LANGUAGES, t, type Language } from '@shared/i18n'
@@ -97,12 +97,40 @@ export function SettingsView({ state }: { state: StateSnapshot }) {
             <div>
               <h2>{t('About')}</h2>
             </div>
-            <p className="muted small">
-              Vonk 0.1.0 · {t('made by')}{' '}
-              <a href="https://polder.work" target="_blank" rel="noreferrer">
-                Polder
-              </a>
-            </p>
+            <div className="about">
+              <div className="about-app">
+                <span className="brand-mark about-mark">
+                  <Zap />
+                </span>
+                <div>
+                  <div className="about-name">Vonk</div>
+                  <div className="muted small">{t('Version {version}', { version: __APP_VERSION__ })}</div>
+                </div>
+              </div>
+              <div className="about-links">
+                <a href="https://github.com/getpolder/vonk" target="_blank" rel="noreferrer">
+                  GitHub <ExternalLink />
+                </a>
+                <a href="https://github.com/getpolder/vonk/releases" target="_blank" rel="noreferrer">
+                  {t('Releases')} <ExternalLink />
+                </a>
+              </div>
+              <div className="about-maker">
+                <p>
+                  {t('Vonk is made by')}{' '}
+                  <a href="https://polder.work" target="_blank" rel="noreferrer">
+                    Polder
+                  </a>
+                  .{' '}
+                  {t(
+                    'Polder brings your team\'s backlog, docs and chat together in one workspace: issues and projects, decisions, a knowledge base, customers and incidents, all in one place.'
+                  )}
+                </p>
+                <a className="about-cta" href="https://polder.work" target="_blank" rel="noreferrer">
+                  polder.work <ExternalLink />
+                </a>
+              </div>
+            </div>
           </div>
         </div>
       </div>

@@ -2,6 +2,8 @@
 
 A desktop app (macOS, Windows, Linux) for quickly running PHP/Tinker code, Artisan commands and scripts on your Laravel sites, locally and over SSH. It has a built-in MCP server, so agents (Claude Code, Cursor, …) can look up information about your sites and, with your permission, run code on them.
 
+Vonk is made by [Polder](https://polder.work).
+
 ![Tinker with the result as a table](docs/screenshots/tinker.png)
 
 The interface is available in **English** (default) and **Dutch**; switch under **Settings → Language**.
@@ -173,3 +175,7 @@ docs/screenshots/    screenshots for this README
 - No local terminal yet (SSH only); that needs `node-pty`.
 - The macOS build is ad-hoc signed but not notarized (that needs a Developer ID certificate), and there is no automatic update yet.
 - Ideas: Docker/Sail sites, scheduled scripts, export/import of servers.
+
+---
+
+Made by [Polder](https://polder.work).

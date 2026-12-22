@@ -218,5 +218,6 @@ export const views2: Record<string, string> = {
     'Host keys worden bij de eerste verbinding onthouden; een gewijzigde key blokkeert de verbinding.',
   'The MCP server is only reachable from this computer and requires a token.':
     'De MCP-server is alleen bereikbaar vanaf deze computer en vereist een token.',
-  About: 'Over'
+  About: 'Over',
+  'made by': 'gemaakt door'
 }

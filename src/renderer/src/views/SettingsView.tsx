@@ -97,7 +97,12 @@ export function SettingsView({ state }: { state: StateSnapshot }) {
             <div>
               <h2>{t('About')}</h2>
             </div>
-            <p className="muted small">Vonk 0.1.0</p>
+            <p className="muted small">
+              Vonk 0.1.0 · {t('made by')}{' '}
+              <a href="https://polder.work" target="_blank" rel="noreferrer">
+                Polder
+              </a>
+            </p>
           </div>
         </div>
       </div>

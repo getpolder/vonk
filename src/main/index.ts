@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
-import { app, BrowserWindow, ipcMain, nativeTheme, Notification, safeStorage, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu, nativeTheme, Notification, safeStorage, shell, type MenuItemConstructorOptions } from 'electron'
 import type { ClientChannel } from 'ssh2'
 import type { ServerSecrets, StateSnapshot } from '@shared/api'
 import { t } from '@shared/i18n'
@@ -300,11 +300,42 @@ function createWindow(): void {
 
 store.onChange(() => win?.webContents.send('state'))
 
+/**
+ * Eigen menu in plaats van het standaardmenu van Electron: daar staat Herladen op Cmd/Ctrl+R,
+ * terwijl Cmd/Ctrl+R in Tinker uitvoeren is. Herladen kan alleen nog in development (Cmd/Ctrl+Shift+R).
+ */
+function buildMenu(): void {
+  const mac = process.platform === 'darwin'
+  const view: MenuItemConstructorOptions[] = [
+    ...(app.isPackaged
+      ? []
+      : ([
+          { role: 'forceReload', accelerator: 'CmdOrCtrl+Shift+R' },
+          { role: 'toggleDevTools' },
+          { type: 'separator' }
+        ] as MenuItemConstructorOptions[])),
+    { role: 'resetZoom' },
+    { role: 'zoomIn' },
+    { role: 'zoomOut' },
+    { type: 'separator' },
+    { role: 'togglefullscreen' }
+  ]
+  const template: MenuItemConstructorOptions[] = [
+    ...(mac ? [{ role: 'appMenu' } as MenuItemConstructorOptions] : []),
+    { role: 'fileMenu' },
+    { role: 'editMenu' },
+    { label: 'View', submenu: view },
+    { role: 'windowMenu' }
+  ]
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}
+
 app.whenReady().then(async () => {
   // In dev draait de algemene Electron.app; zet het Dock-icoon zelf. In de gebouwde app komt het uit icon.icns.
   if (process.platform === 'darwin' && !app.isPackaged) app.dock?.setIcon(icon)
   nativeTheme.themeSource = store.all.settings.theme
   registerIpc()
+  buildMenu()
   createWindow()
   await mcp.start()
   app.on('activate', () => {

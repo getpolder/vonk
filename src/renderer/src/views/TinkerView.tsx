@@ -168,13 +168,19 @@ export function TinkerView(props: {
     else addTab({ targets: [{ serverId: site.serverId, siteId: site.id }], code: '' })
   }, [props.request?.nonce]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Ctrl/Cmd+T: nieuw tabblad.
+  // Ctrl/Cmd+T: nieuw tabblad. Ctrl/Cmd+R: uitvoeren (zoals Ctrl/Cmd+Enter, met de selectie als die er is).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 't') {
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return
+      const key = e.key.toLowerCase()
+      if (key === 't') {
         e.preventDefault()
         e.stopPropagation()
         addTab()
+      } else if (key === 'r') {
+        e.preventDefault()
+        e.stopPropagation()
+        if (!e.repeat) runFromEditor()
       }
     }
     window.addEventListener('keydown', onKey, true)
@@ -200,7 +206,8 @@ export function TinkerView(props: {
   const runTab = async (selection?: string, startLine = 1) => {
     if (isRunning) return
     if (!targets.length) return feedback.toast(t('Choose a site to run on first.'), 'info')
-    const body = selection?.trim() ? selection : tab.code
+    // Rechtstreeks uit de editor (die toont altijd het actieve tabblad): de state kan net een toetsaanslag achterlopen.
+    const body = selection?.trim() ? selection : (editorRef.current?.editor.getValue() ?? tab.code)
     if (prodSites.length > 1 && !rollback) {
       const ok = await feedback.confirm({
         title: t('Run on {n} production sites?', { n: prodSites.length }),
@@ -284,17 +291,21 @@ export function TinkerView(props: {
     ed.focus()
   }
 
+  /** Voert de selectie uit als die er is, anders de hele code van het tabblad. */
+  const runFromEditor = () => {
+    const editor = editorRef.current?.editor
+    const sel = editor?.getSelection()
+    const text = sel && !sel.isEmpty() ? editor?.getModel()?.getValueInRange(sel) : undefined
+    runRef.current(text || undefined, sel && !sel.isEmpty() ? sel.startLineNumber : 1)
+  }
+
   const onMount: OnMount = (editor, monaco) => {
     const marks = editor.createDecorationsCollection()
     editorRef.current = { editor, monaco, marks }
     editor.onDidChangeModelContent((e) => {
       if (!e.isFlush) marks.clear()
     })
-    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
-      const sel = editor.getSelection()
-      const text = sel && !sel.isEmpty() ? editor.getModel()?.getValueInRange(sel) : undefined
-      runRef.current(text || undefined, sel && !sel.isEmpty() ? sel.startLineNumber : 1)
-    })
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, runFromEditor)
     editor.focus()
   }
 
@@ -376,7 +387,7 @@ export function TinkerView(props: {
           onChange={(t) => updateTab(tab.id, { targets: t, rollback: undefined })}
           sitesOnly
         />
-        <button className="btn primary" disabled={isRunning} onClick={() => runTab()} title={t('Run ({shortcut})', { shortcut: `${MOD}↵` })}>
+        <button className="btn primary" disabled={isRunning} onClick={() => runTab()} title={t('Run ({shortcut})', { shortcut: `${MOD}↵ / ${MOD}R` })}>
           {isRunning ? <span className="spinner" /> : <Play />}
           {isRunning ? t('Running…') : t('Run')}
         </button>

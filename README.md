@@ -176,6 +176,12 @@ docs/screenshots/    screenshots for this README
 - The macOS build is ad-hoc signed but not notarized (that needs a Developer ID certificate), and there is no automatic update yet.
 - Ideas: Docker/Sail sites, scheduled scripts, export/import of servers.
 
+## About
+
+Vonk is made by [Polder](https://polder.work). You'll find the version, links and a short note about Polder under **Settings → About**.
+
+![The About section in Settings](docs/screenshots/about.png)
+
 ---
 
 Made by [Polder](https://polder.work): your team's backlog, docs and chat together in one workspace.
